@@ -12,6 +12,7 @@ interface JobHistoryProps {
 export function JobHistory({ currentJobId, onSelectJob }: JobHistoryProps) {
   const [jobs, setJobs] = useState<JobDetail[]>([]);
   const [loading, setLoading] = useState<boolean>(false);
+  const [retryingId, setRetryingId] = useState<string | null>(null);
 
   const fetchJobs = async () => {
     setLoading(true);
@@ -26,6 +27,23 @@ export function JobHistory({ currentJobId, onSelectJob }: JobHistoryProps) {
       console.warn('Failed to fetch job history:', err);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleRetry = async (e: React.MouseEvent, jobId: string) => {
+    e.stopPropagation();
+    setRetryingId(jobId);
+    try {
+      const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8080';
+      const res = await fetch(`${apiUrl}/api/v1/jobs/${jobId}/retry`, { method: 'POST' });
+      if (res.ok) {
+        onSelectJob(jobId);
+        await fetchJobs();
+      }
+    } catch (err) {
+      console.error('Failed to retry job:', err);
+    } finally {
+      setRetryingId(null);
     }
   };
 
@@ -100,6 +118,16 @@ export function JobHistory({ currentJobId, onSelectJob }: JobHistoryProps) {
                 </div>
 
                 <div className="flex items-center gap-3">
+                  {job.status === 'failed' && (
+                    <button
+                      onClick={(e) => handleRetry(e, job.id)}
+                      disabled={retryingId === job.id}
+                      className="px-2 py-0.5 bg-red-900/60 hover:bg-red-800 text-red-200 border border-red-700/60 rounded text-[10px] font-mono flex items-center gap-1 transition-colors"
+                    >
+                      <RefreshCw className={`w-3 h-3 ${retryingId === job.id ? 'animate-spin' : ''}`} />
+                      Retry
+                    </button>
+                  )}
                   <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-900 border border-slate-800 text-slate-400">
                     Priority: {job.durationS || 5}
                   </span>

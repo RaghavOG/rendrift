@@ -12,6 +12,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"syscall"
 	"time"
 
@@ -21,6 +22,7 @@ import (
 	"github.com/raghav/rendrift/apps/api/internal/events"
 	"github.com/raghav/rendrift/apps/api/internal/models"
 	"github.com/raghav/rendrift/apps/api/internal/storage"
+	"github.com/redis/go-redis/v9"
 )
 
 type Server struct {
@@ -28,6 +30,7 @@ type Server struct {
 	db      database.Repository
 	storage storage.StorageClient
 	events  events.Producer
+	redis   *redis.Client
 }
 
 func main() {
@@ -56,11 +59,21 @@ func main() {
 	kafkaProd := events.NewKafkaProducer(cfg.KafkaBrokers)
 	defer kafkaProd.Close()
 
+	// Initialize Redis Client for Worker Heartbeats
+	var rdb *redis.Client
+	if cfg.RedisURL != "" {
+		if opt, err := redis.ParseURL(cfg.RedisURL); err == nil {
+			rdb = redis.NewClient(opt)
+			defer rdb.Close()
+		}
+	}
+
 	srv := &Server{
 		cfg:     cfg,
 		db:      repo,
 		storage: store,
 		events:  kafkaProd,
+		redis:   rdb,
 	}
 
 	mux := http.NewServeMux()
@@ -74,6 +87,12 @@ func main() {
 	// Job Query Endpoints
 	mux.HandleFunc("GET /api/v1/jobs", srv.handleListJobs)
 	mux.HandleFunc("GET /api/v1/jobs/{jobId}", srv.handleGetJob)
+
+	// Worker Fleet Health Status (Heartbeat discovery)
+	mux.HandleFunc("GET /api/v1/workers", srv.handleListWorkers)
+
+	// Manual Job Retry Endpoint
+	mux.HandleFunc("POST /api/v1/jobs/{jobId}/retry", srv.handleRetryJob)
 
 	// Server-Sent Events (SSE) Live Progress Stream
 	mux.HandleFunc("GET /api/v1/jobs/{jobId}/progress", srv.handleSSEProgress)
@@ -332,4 +351,122 @@ func (s *Server) handleSSEProgress(w http.ResponseWriter, r *http.Request) {
 			flusher.Flush()
 		}
 	}
+}
+
+type WorkerNodeResponse struct {
+	ID            string `json:"id"`
+	Type          string `json:"type"`
+	Status        string `json:"status"`
+	ActiveTask    string `json:"activeTask,omitempty"`
+	LastHeartbeat string `json:"lastHeartbeat"`
+}
+
+// handleListWorkers queries Redis for active worker heartbeats
+func (s *Server) handleListWorkers(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+
+	if s.redis == nil {
+		_ = json.NewEncoder(w).Encode([]WorkerNodeResponse{})
+		return
+	}
+
+	keys, err := s.redis.Keys(r.Context(), "worker:heartbeat:*").Result()
+	if err != nil {
+		log.Printf("[API] Redis keys scan error: %v", err)
+		_ = json.NewEncoder(w).Encode([]WorkerNodeResponse{})
+		return
+	}
+
+	var workers []WorkerNodeResponse
+	now := time.Now().UTC()
+
+	for _, k := range keys {
+		workerID := strings.TrimPrefix(k, "worker:heartbeat:")
+		val, err := s.redis.Get(r.Context(), k).Result()
+		if err != nil {
+			continue
+		}
+
+		lastHb := "Active"
+		t, parseErr := time.Parse(time.RFC3339, val)
+		if parseErr == nil {
+			diff := now.Sub(t)
+			if diff < 5*time.Second {
+				lastHb = "Just now"
+			} else {
+				lastHb = fmt.Sprintf("%ds ago", int(diff.Seconds()))
+			}
+		}
+
+		wType := "transcode"
+		if strings.Contains(workerID, "cv") || strings.Contains(workerID, "thumb") {
+			wType = "thumbnail"
+		} else if strings.Contains(workerID, "pack") {
+			wType = "packager"
+		} else if strings.Contains(workerID, "plan") {
+			wType = "planner"
+		}
+
+		workers = append(workers, WorkerNodeResponse{
+			ID:            workerID,
+			Type:          wType,
+			Status:        "healthy",
+			LastHeartbeat: lastHb,
+		})
+	}
+
+	if workers == nil {
+		workers = []WorkerNodeResponse{}
+	}
+
+	_ = json.NewEncoder(w).Encode(workers)
+}
+
+// handleRetryJob resets failed tasks in the PostgreSQL tasks table and re-publishes to Kafka
+func (s *Server) handleRetryJob(w http.ResponseWriter, r *http.Request) {
+	jobID := r.PathValue("jobId")
+	if jobID == "" {
+		http.Error(w, "missing jobId", http.StatusBadRequest)
+		return
+	}
+
+	if s.db == nil {
+		http.Error(w, "database unavailable", http.StatusServiceUnavailable)
+		return
+	}
+
+	_, tasks, err := s.db.GetJobWithTasks(r.Context(), jobID)
+	if err != nil {
+		http.Error(w, fmt.Sprintf("job not found: %v", err), http.StatusNotFound)
+		return
+	}
+
+	var requeuedIDs []string
+	for _, task := range tasks {
+		if task.Status == models.StatusFailed {
+			if resetErr := s.db.ResetTask(r.Context(), task.ID); resetErr != nil {
+				log.Printf("[API] Failed to reset task %s: %v", task.ID, resetErr)
+				continue
+			}
+
+			if s.events != nil {
+				queuedEvent := models.MediaTasksQueuedEvent{
+					JobID:     jobID,
+					TaskID:    task.ID,
+					TaskType:  task.Type,
+					Priority:  2, // Elevated priority on retry
+					Timestamp: time.Now().UTC(),
+				}
+				_ = s.events.PublishTaskQueued(r.Context(), queuedEvent)
+			}
+			requeuedIDs = append(requeuedIDs, task.ID)
+		}
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(map[string]interface{}{
+		"status":        "re-queued",
+		"jobId":         jobID,
+		"requeuedTasks": requeuedIDs,
+	})
 }

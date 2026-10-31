@@ -75,3 +75,43 @@ func TestCORSHeaders(t *testing.T) {
 		t.Errorf("missing Access-Control-Allow-Origin header")
 	}
 }
+
+func TestHandleListWorkers_NilRedis(t *testing.T) {
+	srv := &Server{}
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/workers", nil)
+	w := httptest.NewRecorder()
+
+	srv.handleListWorkers(w, req)
+
+	res := w.Result()
+	defer res.Body.Close()
+
+	if res.StatusCode != http.StatusOK {
+		t.Fatalf("expected status 200, got %d", res.StatusCode)
+	}
+
+	var workers []WorkerNodeResponse
+	if err := json.NewDecoder(res.Body).Decode(&workers); err != nil {
+		t.Fatalf("failed to decode response: %v", err)
+	}
+
+	if len(workers) != 0 {
+		t.Errorf("expected 0 workers when Redis is nil, got %d", len(workers))
+	}
+}
+
+func TestHandleRetryJob_MissingDB(t *testing.T) {
+	srv := &Server{}
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/jobs/test-job-id/retry", nil)
+	req.SetPathValue("jobId", "test-job-id")
+	w := httptest.NewRecorder()
+
+	srv.handleRetryJob(w, req)
+
+	res := w.Result()
+	defer res.Body.Close()
+
+	if res.StatusCode != http.StatusServiceUnavailable {
+		t.Errorf("expected status 503 when db is nil, got %d", res.StatusCode)
+	}
+}

@@ -20,6 +20,7 @@ type Repository interface {
 	UpdateTaskProgress(ctx context.Context, taskID string, pct int) error
 	CompleteTask(ctx context.Context, taskID, outputKey string) error
 	FailTask(ctx context.Context, taskID, errorMsg string) error
+	ResetTask(ctx context.Context, taskID string) error
 	Close()
 }
 
@@ -238,5 +239,12 @@ func (r *pgRepository) FailTask(ctx context.Context, taskID, errorMsg string) er
 	now := time.Now().UTC()
 	query := `UPDATE tasks SET status = 'failed', error = $1, completed_at = $2, attempts = attempts + 1 WHERE id = $3;`
 	_, err := r.pool.Exec(ctx, query, errorMsg, now, taskID)
+	return err
+}
+
+// ResetTask resets a failed task back to queued status for retry execution.
+func (r *pgRepository) ResetTask(ctx context.Context, taskID string) error {
+	query := `UPDATE tasks SET status = 'queued', progress = 0, error = NULL, started_at = NULL, completed_at = NULL WHERE id = $1;`
+	_, err := r.pool.Exec(ctx, query, taskID)
 	return err
 }

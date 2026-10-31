@@ -15,6 +15,7 @@ This document records all architectural, technical, and implementation decisions
 - [ADR-007: Containerized Infrastructure Composition (Docker Compose)](#adr-007-containerized-infrastructure-composition-docker-compose)
 - [ADR-008: Zero-Shared-Runtime Loose Coupling & Independent Scalability](#adr-008-zero-shared-runtime-loose-coupling--independent-scalability)
 - [ADR-009: Worker Crash Recovery via Redis Heartbeat TTL & DLQ Exponential Backoff](#adr-009-worker-crash-recovery-via-redis-heartbeat-ttl--dlq-exponential-backoff)
+- [ADR-010: Complete Fleet Telemetry & Manual Task Recovery Over REST API](#adr-010-complete-fleet-telemetry--manual-task-recovery-over-rest-api)
 
 ---
 
@@ -118,3 +119,15 @@ This document records all architectural, technical, and implementation decisions
   3. **Dead-Letter Queue (DLQ) & Exponential Backoff:** Tasks emitting `media.tasks.failed` are picked up by the DLQ retry worker. Retries are scheduled with exponential backoff ($T = 2^{\text{attempts}-1} \times 2\text{s}$) up to a maximum of 3 attempts. Upon reaching max attempts, the task is marked permanently failed, causing the derived job status to reflect failure immediately.
 - **Why / Rationale:** Prevents zombie tasks from hanging the DAG forever, cleans up corrupted partial video files from storage, and ensures transient worker failures self-heal without manual operator intervention.
 - **Trade-offs:** Requires workers to maintain an active connection to Redis alongside Kafka.
+
+---
+
+### ADR-010: Complete Fleet Telemetry & Manual Task Recovery Over REST API
+- **Date:** 2026-10-31
+- **Status:** Accepted
+- **Context:** Operators viewing the web dashboard need real-time insight into worker node health and the ability to manually trigger a retry on stalled or failed DAG tasks without direct database or Kafka command line access.
+- **Decision:**
+  1. Provide `GET /api/v1/workers` discovering ephemeral Redis worker heartbeat keys (`worker:heartbeat:*`) and rendering nodes in `<WorkerFleetStatus />`.
+  2. Provide `POST /api/v1/jobs/{jobId}/retry` executing atomic reset of failed tasks in PostgreSQL and re-emitting priority messages to Kafka topic `media.tasks.queued`.
+- **Why / Rationale:** Delivers comprehensive operational observability and control via standard decoupled REST endpoints, keeping the web dashboard completely stateless and loosely coupled.
+- **Trade-offs:** Requires the API Gateway to maintain a lightweight Redis client for key scanning in addition to PostgreSQL and Kafka.

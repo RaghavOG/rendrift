@@ -6,6 +6,7 @@ import { TaskDAGMonitor } from '../components/TaskDAGMonitor';
 import { HLSPlayer } from '../components/HLSPlayer';
 import { ThumbnailPicker } from '../components/ThumbnailPicker';
 import { JobHistory } from '../components/JobHistory';
+import { WorkerFleetStatus } from '../components/WorkerFleetStatus';
 import { useSSE } from '../hooks/useSSE';
 import { Radio, Layers, ShieldCheck, Zap } from 'lucide-react';
 
@@ -135,8 +136,9 @@ export default function DashboardPage() {
           </div>
         )}
 
-        {/* Persistent Audit Trail */}
-        <section>
+        {/* Cluster Fleet Health & Persistent Audit Trail */}
+        <section className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <WorkerFleetStatus />
           <JobHistory
             currentJobId={activeJobId}
             onSelectJob={(jobId) => setActiveJobId(jobId)}
