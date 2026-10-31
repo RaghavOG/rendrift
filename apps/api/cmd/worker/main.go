@@ -12,12 +12,15 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/raghav/rendrift/apps/api/internal/config"
 	"github.com/raghav/rendrift/apps/api/internal/database"
 	"github.com/raghav/rendrift/apps/api/internal/events"
 	"github.com/raghav/rendrift/apps/api/internal/models"
+	"github.com/raghav/rendrift/apps/api/internal/queue"
 	"github.com/raghav/rendrift/apps/api/internal/storage"
 	"github.com/raghav/rendrift/apps/api/internal/transcoder"
+	"github.com/redis/go-redis/v9"
 	kafka "github.com/segmentio/kafka-go"
 )
 
@@ -45,6 +48,18 @@ func main() {
 	store, err := storage.NewS3Storage(ctx, cfg)
 	if err != nil {
 		log.Printf("[Worker] Warning: MinIO initialization deferred: %v", err)
+	}
+
+	// Redis connection & Heartbeat signaling
+	workerID := fmt.Sprintf("worker-%s", uuid.New().String()[:8])
+	var rdb *redis.Client
+	if cfg.RedisURL != "" {
+		opt, err := redis.ParseURL(cfg.RedisURL)
+		if err == nil {
+			rdb = redis.NewClient(opt)
+			heartbeat := queue.NewHeartbeatManager(rdb, workerID)
+			heartbeat.Start(ctx)
+		}
 	}
 
 	// Kafka Producer for progress and completion events

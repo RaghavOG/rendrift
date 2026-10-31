@@ -14,6 +14,7 @@ This document records all architectural, technical, and implementation decisions
 - [ADR-006: Monorepo Modular Structure with Independent Deployables](#adr-006-monorepo-modular-structure-with-independent-deployables)
 - [ADR-007: Containerized Infrastructure Composition (Docker Compose)](#adr-007-containerized-infrastructure-composition-docker-compose)
 - [ADR-008: Zero-Shared-Runtime Loose Coupling & Independent Scalability](#adr-008-zero-shared-runtime-loose-coupling--independent-scalability)
+- [ADR-009: Worker Crash Recovery via Redis Heartbeat TTL & DLQ Exponential Backoff](#adr-009-worker-crash-recovery-via-redis-heartbeat-ttl--dlq-exponential-backoff)
 
 ---
 
@@ -104,3 +105,16 @@ This document records all architectural, technical, and implementation decisions
   6. **Thumbnail Worker (`workers/thumbnails`):** Separate Python container running OpenCV, communicating exclusively over Kafka and MinIO.
 - **Why / Rationale:** Allows each component to be versioned, deployed, and autoscaled with its own optimal compute profile (e.g., compute-optimized EC2 / Kubernetes nodes for transcode workers, memory-optimized for Redis/Kafka, and standard serverless/lightweight containers for the Next.js web and Go API).
 - **Trade-offs:** Requires strict adherence to versioned network contracts (HTTP, SSE, and Kafka JSON schemas in `shared/contracts`), preventing internal in-process shortcuts.
+
+---
+
+### ADR-009: Worker Crash Recovery via Redis Heartbeat TTL & DLQ Exponential Backoff
+- **Date:** 2026-10-31
+- **Status:** Accepted
+- **Context:** Transcoding is a long-running, CPU-heavy process. A worker node can crash unexpectedly (OOM, spot instance termination, or network interruption), leaving a task in `processing` indefinitely with partial, corrupted artifacts in MinIO.
+- **Decision:**
+  1. **Liveliness Heartbeat:** Active workers publish a pulse to Redis (`worker:heartbeat:{workerID}`) with `EX 30` refreshed every 15 seconds. If a worker terminates, its heartbeat key naturally expires after 30 seconds.
+  2. **Orphaned Task Reconciliation:** The coordinator detects tasks whose owning worker key has expired, purges partial MinIO uploads, resets status to `queued`, and requeues the task.
+  3. **Dead-Letter Queue (DLQ) & Exponential Backoff:** Tasks emitting `media.tasks.failed` are picked up by the DLQ retry worker. Retries are scheduled with exponential backoff ($T = 2^{\text{attempts}-1} \times 2\text{s}$) up to a maximum of 3 attempts. Upon reaching max attempts, the task is marked permanently failed, causing the derived job status to reflect failure immediately.
+- **Why / Rationale:** Prevents zombie tasks from hanging the DAG forever, cleans up corrupted partial video files from storage, and ensures transient worker failures self-heal without manual operator intervention.
+- **Trade-offs:** Requires workers to maintain an active connection to Redis alongside Kafka.
