@@ -1,0 +1,19 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "MediaTasksQueuedEvent",
+  "type": "object",
+  "required": ["jobId", "taskId", "taskType", "sourceKey", "outputKey", "priority", "ts"],
+  "properties": {
+    "jobId": { "type": "string", "format": "uuid" },
+    "taskId": { "type": "string", "format": "uuid" },
+    "taskType": {
+      "type": "string",
+      "enum": ["transcode_1080p", "transcode_720p", "transcode_480p", "transcode_360p", "thumbnail", "hls_package"]
+    },
+    "sourceKey": { "type": "string" },
+    "outputKey": { "type": "string" },
+    "durationS": { "type": "number" },
+    "priority": { "type": "integer", "minimum": 1, "maximum": 10 },
+    "ts": { "type": "string", "format": "date-time" }
+  }
+}

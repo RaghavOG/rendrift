@@ -1,0 +1,13 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "MediaJobsCreatedEvent",
+  "type": "object",
+  "required": ["jobId", "workspaceId", "sourceKey", "priority", "ts"],
+  "properties": {
+    "jobId": { "type": "string", "format": "uuid" },
+    "workspaceId": { "type": "string", "format": "uuid" },
+    "sourceKey": { "type": "string", "description": "MinIO object key of raw upload" },
+    "priority": { "type": "integer", "minimum": 1, "maximum": 10, "default": 5 },
+    "ts": { "type": "string", "format": "date-time" }
+  }
+}

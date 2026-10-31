@@ -1,0 +1,15 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "MediaTasksFailedEvent",
+  "type": "object",
+  "required": ["jobId", "taskId", "taskType", "error", "attempts", "retryable", "ts"],
+  "properties": {
+    "jobId": { "type": "string", "format": "uuid" },
+    "taskId": { "type": "string", "format": "uuid" },
+    "taskType": { "type": "string" },
+    "error": { "type": "string" },
+    "attempts": { "type": "integer" },
+    "retryable": { "type": "boolean" },
+    "ts": { "type": "string", "format": "date-time" }
+  }
+}

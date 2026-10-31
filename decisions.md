@@ -1,0 +1,106 @@
+# Rendrift — Architecture Decision Records (ADR) & Engineering Decisions Log
+
+This document records all architectural, technical, and implementation decisions made in Rendrift, detailing **what** was built, **why** that path was chosen, and the trade-offs involved.
+
+---
+
+## ADR Index
+
+- [ADR-001: Distributed Streaming I/O Pipeline over Local Buffering](#adr-001-distributed-streaming-io-pipeline-over-local-buffering)
+- [ADR-002: Dual Messaging Topology: BullMQ (Execution) + Kafka (Event Bus)](#adr-002-dual-messaging-topology-bullmq-execution--kafka-event-bus)
+- [ADR-003: Derived Job Status Pattern (Single Source of Truth)](#adr-003-derived-job-status-pattern-single-source-of-truth)
+- [ADR-004: Decoupled Async Python CV Sidecar for Thumbnails](#adr-004-decoupled-async-python-cv-sidecar-for-thumbnails)
+- [ADR-005: Real-Time Progress via FFmpeg Stderr Goroutine Parsing](#adr-005-real-time-progress-via-ffmpeg-stderr-goroutine-parsing)
+- [ADR-006: Monorepo Modular Structure with Independent Deployables](#adr-006-monorepo-modular-structure-with-independent-deployables)
+- [ADR-007: Containerized Infrastructure Composition (Docker Compose)](#adr-007-containerized-infrastructure-composition-docker-compose)
+- [ADR-008: Zero-Shared-Runtime Loose Coupling & Independent Scalability](#adr-008-zero-shared-runtime-loose-coupling--independent-scalability)
+
+---
+
+### ADR-001: Distributed Streaming I/O Pipeline over Local Buffering
+- **Date:** 2026-10-31
+- **Status:** Accepted
+- **Context:** Transcoding 4K/1080p source files (often 2GB–10GB+) can quickly exhaust memory or local disk if whole files are buffered before processing.
+- **Decision:** Stream MinIO S3 object bytes directly into FFmpeg's `stdin` via `io.Copy`, and stream FFmpeg's `stdout` directly back to MinIO via `io.Pipe`.
+- **Why / Rationale:** Keeps worker memory usage bounded to a few megabytes regardless of file size. Eliminates local disk I/O bottlenecks and temporary disk cleanup headaches.
+- **Trade-offs:** Requires strict handling of stream EOF, backpressure, and broken pipe errors if FFmpeg terminates early.
+
+---
+
+### ADR-002: Dual Messaging Topology: BullMQ (Execution) + Kafka (Event Bus)
+- **Date:** 2026-10-31
+- **Status:** Accepted
+- **Context:** We need task queuing with priority, retries, and concurrency limits, as well as an immutable, replayable event log for downstream fan-out.
+- **Decision:** Use **BullMQ (backed by Redis)** for task queuing and worker concurrency, and **Apache Kafka** for the event log and pub/sub fan-out across independent services (`media.jobs.created`, `media.tasks.queued`, `media.tasks.progress`, `media.tasks.completed`, `media.tasks.failed`).
+- **Why / Rationale:** BullMQ provides first-class job priority (allowing short video clips to jump ahead of 2-hour films), exponential backoff retries, and worker heartbeat crash detection. Kafka provides durable retention, partitions for horizontal consumer scale, and decouples workers from progress aggregation and HLS packaging.
+- **Trade-offs:** Running both Redis and Kafka introduces slightly more infrastructure surface area, but each component plays directly to its core strength without compromise.
+
+---
+
+### ADR-003: Derived Job Status Pattern (Single Source of Truth)
+- **Date:** 2026-10-31
+- **Status:** Accepted
+- **Context:** When a job consists of multiple parallel subtasks (1080p, 720p, 480p, 360p, thumbnail, HLS packaging), synchronizing a parent `jobs.status` column across distributed workers leads to race conditions and requires distributed locks.
+- **Decision:** Derive the top-level job status on-the-fly at query time based strictly on the subtask states in the `tasks` table:
+  - All tasks `completed` $\rightarrow$ `completed`
+  - Any task `failed` after max retry attempts $\rightarrow$ `failed`
+  - Any task `processing` or `queued` $\rightarrow$ `processing`
+  - Otherwise $\rightarrow$ `pending`
+- **Why / Rationale:** Eliminates dual sources of truth, removes the need for distributed transactions/mutexes, and guarantees that the job status can never become out of sync with actual task progress.
+
+---
+
+### ADR-004: Decoupled Async Python CV Sidecar for Thumbnails
+- **Date:** 2026-10-31
+- **Status:** Accepted
+- **Context:** Thumbnail generation requires computer vision frame scoring (Laplacian variance for sharpness and brightness histogram).
+- **Decision:** Isolate thumbnail processing in an independent Python service consuming from `media.tasks.queued` rather than bundling it into the Go video transcode worker.
+- **Why / Rationale:** Python has the most mature, battle-tested OpenCV bindings. By isolating it as an async sidecar, any failure, delay, or heavy CPU spike in OpenCV never impacts or delays the critical video transcoding and HLS stream delivery path.
+
+---
+
+### ADR-005: Real-Time Progress via FFmpeg Stderr Goroutine Parsing
+- **Date:** 2026-10-31
+- **Status:** Accepted
+- **Context:** Users require real-time per-resolution progress percentages in the UI, but database polling every second creates write amplification on PostgreSQL.
+- **Decision:** Transcode workers spawn a lightweight goroutine parsing FFmpeg's `stderr` lines (`frame=`, `fps=`, `time=00:01:23.45`). The worker calculates progress (`time / duration_s`) and publishes a message to `media.tasks.progress` every 2 seconds. The Progress Aggregator consumes this, stores transient state in Redis (`job:progress:{jobId}`), and pushes updates to the frontend via Server-Sent Events (SSE).
+- **Why / Rationale:** Zero database polling or writes for ephemeral progress. Redis handles write-heavy high-frequency updates, while Postgres stores only durable lifecycle milestones (`pending`, `completed`, `failed`).
+
+---
+
+### ADR-006: Monorepo Modular Structure with Independent Deployables
+- **Date:** 2026-10-31
+- **Status:** Accepted
+- **Context:** Rendrift contains a Next.js web client, multiple Go service binaries (API, Planner, Worker, Packager, Aggregator), and a Python sidecar.
+- **Decision:** Adopt a monorepo structure with clear boundaries:
+  - `apps/web`: Next.js 14 App Router dashboard
+  - `apps/api`: Go module with multiple entrypoints in `cmd/` sharing `internal/` packages
+  - `workers/thumbnails`: Python + OpenCV sidecar
+  - `shared/`: Cross-service event schemas and protobuf/JSON contracts
+  - `apps/api/migrations/`: Database initialization and schema migrations
+- **Why / Rationale:** Simplifies end-to-end local development, allows shared domain logic and type safety across Go binaries, and enables each service to be built into its own container image independently.
+
+---
+
+### ADR-007: Containerized Infrastructure Composition (Docker Compose)
+- **Date:** 2026-10-31
+- **Status:** Accepted
+- **Context:** Developers need a turnkey command to spin up Postgres, Redis, MinIO, Zookeeper, and Kafka with correct buckets, topics, and tables pre-configured.
+- **Decision:** Provide a unified `compose.yaml` featuring auto-initialization sidecars (`minio-init` using `minio/mc`, and `kafka-init` using `cub` and `kafka-topics`) plus PostgreSQL SQL schema mount.
+- **Why / Rationale:** Zero manual provisioning required. Running `docker compose up -d` brings up all 5 infrastructure components ready for development immediately.
+
+---
+
+### ADR-008: Zero-Shared-Runtime Loose Coupling & Independent Scalability
+- **Date:** 2026-10-31
+- **Status:** Accepted
+- **Context:** If the frontend, API server, transcode workers, and AI sidecars share runtime environments, in-memory state, or monolithic build chains, scaling the CPU-intensive transcoding workers will needlessly redeploy or overload the API and web frontend.
+- **Decision:** Enforce absolute loose coupling across all architectural tiers:
+  1. **Frontend (`apps/web`):** Connects strictly via standard HTTP multipart upload and Server-Sent Events (SSE). Built with Next.js `output: 'standalone'` into an isolated container that can deploy to Vercel, AWS ECS, or Kubernetes without any Go or Python dependencies.
+  2. **API Gateway (`apps/api/cmd/api`):** Completely stateless. It never invokes FFmpeg or runs video transcoding. Its only job is streaming uploads to MinIO and broadcasting events. Scales horizontally on HTTP request volume.
+  3. **Transcoding Fleet (`apps/api/cmd/worker`):** Headless background workers compiled as independent binaries with FFmpeg runtime. Scaled independently based on BullMQ queue depth and host CPU utilization.
+  4. **Job Planner (`apps/api/cmd/planner`):** Dedicated Kafka consumer reading `media.jobs.created`. Scales on partition count/lag.
+  5. **HLS Packager (`apps/api/cmd/packager`):** Dedicated event consumer executing only the fan-in assembly stage.
+  6. **Thumbnail Worker (`workers/thumbnails`):** Separate Python container running OpenCV, communicating exclusively over Kafka and MinIO.
+- **Why / Rationale:** Allows each component to be versioned, deployed, and autoscaled with its own optimal compute profile (e.g., compute-optimized EC2 / Kubernetes nodes for transcode workers, memory-optimized for Redis/Kafka, and standard serverless/lightweight containers for the Next.js web and Go API).
+- **Trade-offs:** Requires strict adherence to versioned network contracts (HTTP, SSE, and Kafka JSON schemas in `shared/contracts`), preventing internal in-process shortcuts.
