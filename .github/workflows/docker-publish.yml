@@ -40,7 +40,7 @@ jobs:
 
       - name: Extract Docker Metadata
         id: meta
-        uses: docker/metadata-action@v5
+        uses: docker/metadata-action@v6
         with:
           images: ghcr.io/${{ steps.repo.outputs.owner }}/rendrift-${{ matrix.service }}
           tags: |
@@ -86,7 +86,7 @@ jobs:
 
       - name: Extract Docker Metadata
         id: meta
-        uses: docker/metadata-action@v5
+        uses: docker/metadata-action@v6
         with:
           images: ghcr.io/${{ steps.repo.outputs.owner }}/rendrift-thumbnails
           tags: |
