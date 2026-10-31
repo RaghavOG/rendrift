@@ -33,7 +33,7 @@ services:
       retries: 5
 
   minio:
-    image: quay.io/minio/minio:RELEASE.2024-03-03T17-50-39Z
+    image: cgr.dev/chainguard/minio:latest
     container_name: rendrift-minio
     restart: unless-stopped
     command: server /data --console-address ":9001"
@@ -45,23 +45,18 @@ services:
       - "9001:9001" # Web Console
     volumes:
       - minio_data:/data
-    healthcheck:
-      test: ["CMD", "mc", "ready", "local"]
-      interval: 5s
-      timeout: 5s
-      retries: 5
 
   minio-init:
-    image: minio/mc:latest
+    image: cgr.dev/chainguard/minio-client:latest
     container_name: rendrift-minio-init
     depends_on:
-      minio:
-        condition: service_healthy
+      - minio
     entrypoint: >
       /bin/sh -c "
-      /usr/bin/mc alias set local http://minio:9000 minioadmin minioadmin;
-      /usr/bin/mc mb --ignore-existing local/rendrift;
-      /usr/bin/mc anonymous set download local/rendrift;
+      sleep 2;
+      mc alias set local http://minio:9000 minioadmin minioadmin;
+      mc mb --ignore-existing local/rendrift;
+      mc anonymous set download local/rendrift;
       echo 'MinIO initialized successfully';
       exit 0;
       "
