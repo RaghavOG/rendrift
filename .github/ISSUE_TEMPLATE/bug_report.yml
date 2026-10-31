@@ -1,0 +1,46 @@
+name: "Bug Report"
+description: "Report an issue, crash, or unexpected behavior in Rendrift"
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting an issue! Please provide as much detail as possible to help reproduce the problem.
+  - type: dropdown
+    id: service
+    attributes:
+      label: Affected Component
+      options:
+        - "API Gateway (apps/api/cmd/api)"
+        - "Job Planner (apps/api/cmd/planner)"
+        - "Transcode Worker (apps/api/cmd/worker)"
+        - "HLS Packager (apps/api/cmd/packager)"
+        - "Thumbnail Worker (workers/thumbnails)"
+        - "Web Dashboard (apps/web)"
+        - "Docker Compose / Infra"
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: Bug Description
+      description: A clear and concise description of what the bug is.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps to Reproduce
+      description: Detailed steps to reproduce the behavior.
+      placeholder: |
+        1. Start containers via `docker compose up -d`
+        2. Upload sample video via POST /api/v1/upload
+        3. Observe worker stderr logs
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs & Stderr Output
+      description: Paste relevant FFmpeg stderr or service logs.
+      render: shell

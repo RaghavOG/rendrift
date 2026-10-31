@@ -1,0 +1,35 @@
+- name: "feature"
+  color: "0E8A16"
+  description: "New feature or pipeline capability"
+
+- name: "bug"
+  color: "D93F0B"
+  description: "Something isn't working"
+
+- name: "backend"
+  color: "00ADD8"
+  description: "Go microservices in apps/api"
+
+- name: "frontend"
+  color: "1D76DB"
+  description: "Next.js dashboard in apps/web"
+
+- name: "python"
+  color: "3572A5"
+  description: "Python OpenCV thumbnail worker"
+
+- name: "infra"
+  color: "5319E7"
+  description: "Docker Compose, Kafka, MinIO, Postgres"
+
+- name: "ci"
+  color: "FBCA04"
+  description: "GitHub Actions workflows and build pipelines"
+
+- name: "documentation"
+  color: "0075CA"
+  description: "Improvements or additions to documentation"
+
+- name: "dependencies"
+  color: "0366D6"
+  description: "Dependency updates"

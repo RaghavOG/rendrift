@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Rendrift Architecture & Discussion
+    url: https://github.com/RaghavOG/rendrift/discussions
+    about: Ask questions, propose system designs, and discuss distributed media processing.

@@ -1,0 +1,17 @@
+# Global code owners
+* @RaghavOG
+
+# Go Backend Services
+/apps/api/ @RaghavOG
+
+# Next.js Frontend
+/apps/web/ @RaghavOG
+
+# Python Computer Vision Sidecar
+/workers/thumbnails/ @RaghavOG
+
+# Shared Schemas & Contracts
+/shared/ @RaghavOG
+
+# CI/CD and GitHub Governance
+/.github/ @RaghavOG

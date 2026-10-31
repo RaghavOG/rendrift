@@ -1,0 +1,123 @@
+name: Rendrift CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend-ci:
+    name: Go Backend Services (apps/api)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: apps/api
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.22'
+          check-latest: true
+          cache-dependency-path: apps/api/go.sum
+
+      - name: Download Go dependencies
+        run: go mod download
+
+      - name: Run Go Vet
+        run: go vet ./...
+
+      - name: Verify compilation of all microservice binaries
+        run: |
+          go build -v ./cmd/api
+          go build -v ./cmd/planner
+          go build -v ./cmd/worker
+          go build -v ./cmd/packager
+          go build -v ./cmd/aggregator
+
+      - name: Run Unit Tests
+        run: go test -race -cover ./...
+
+  frontend-ci:
+    name: Next.js Web Dashboard (apps/web)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: apps/web
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          run_install: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: 'pnpm'
+          cache-dependency-path: apps/web/pnpm-lock.yaml
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: TypeScript typecheck
+        run: pnpm exec tsc --noEmit
+
+  python-ci:
+    name: Python OpenCV Sidecar (workers/thumbnails)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: workers/thumbnails
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+
+      - name: Validate Python syntax
+        run: python -m compileall app/
+
+  contracts-and-infra-ci:
+    name: Schemas & Docker Compose Validation
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate JSON Schema Contracts
+        run: |
+          python3 -c "
+          import json, glob
+          for path in glob.glob('shared/contracts/*.json'):
+              with open(path) as f:
+                  json.load(f)
+              print(f'Valid schema: {path}')
+          "
+
+      - name: Validate Docker Compose Configuration
+        run: docker compose config

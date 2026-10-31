@@ -1,0 +1,26 @@
+changelog:
+  categories:
+    - title: "🚀 New Features & Pipeline Capabilities"
+      labels:
+        - "feature"
+        - "enhancement"
+    - title: "🐛 Bug Fixes & Resiliency Improvements"
+      labels:
+        - "bug"
+        - "fix"
+    - title: "⚡ Performance & Memory Optimization"
+      labels:
+        - "performance"
+        - "refactor"
+    - title: "🛠 Infrastructure, Docker & CI/CD"
+      labels:
+        - "infra"
+        - "ci"
+        - "docker"
+    - title: "📚 Documentation & Architecture Records"
+      labels:
+        - "documentation"
+        - "docs"
+    - title: "📦 Dependency Updates"
+      labels:
+        - "dependencies"
