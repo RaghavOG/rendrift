@@ -70,6 +70,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setUser(data.user);
       if (typeof window !== 'undefined') {
         localStorage.setItem('rendrift_token', data.token);
+        document.cookie = `rendrift_token=${data.token}; path=/; max-age=604800; SameSite=Lax`;
       }
       return { success: true };
     } catch (err: any) {
@@ -92,6 +93,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setUser(data.user);
       if (typeof window !== 'undefined') {
         localStorage.setItem('rendrift_token', data.token);
+        document.cookie = `rendrift_token=${data.token}; path=/; max-age=604800; SameSite=Lax`;
       }
       return { success: true };
     } catch (err: any) {
@@ -108,6 +110,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setToken(null);
     if (typeof window !== 'undefined') {
       localStorage.removeItem('rendrift_token');
+      document.cookie = 'rendrift_token=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT; SameSite=Lax';
     }
   };
 

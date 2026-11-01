@@ -21,6 +21,7 @@ This document records all architectural, technical, and implementation decisions
 - [ADR-013: Zero-Buffer S3/MinIO HTTP Range Demuxing & SSE Connection Synchronization](#adr-013-zero-buffer-s3minio-http-range-demuxing--sse-connection-synchronization)
 - [ADR-014: Dual-Channel Real-Time State Convergence & Smart Heuristic AI Fallback](#adr-014-dual-channel-real-time-state-convergence--smart-heuristic-ai-fallback)
 - [ADR-015: SaaS Multi-Tenant Authentication & Public Video Showcase Streaming](#adr-015-saas-multi-tenant-authentication--public-video-showcase-streaming)
+- [ADR-016: Next.js Edge Middleware, Dynamic Pages & Dual Cookie/Header Auth](#adr-016-nextjs-edge-middleware-dynamic-pages--dual-cookieheader-auth)
 
 ---
 
@@ -200,3 +201,17 @@ This document records all architectural, technical, and implementation decisions
   4. **Multi-Tab SaaS Experience:** Re-architect Next.js frontend into 4 synchronized views: **Explore Showcase** (video discovery grid), **Studio Ingest** (upload form and live DAG execution), **Watch View** (cinema-grade HLS player with multi-bitrate level selector), and **Cluster Fleet** (worker heartbeat health telemetry).
 - **Why / Rationale:** Delivers a complete, polished modern SaaS experience meeting consumer-facing usability standards while maintaining strict compliance with the core zero-buffer streaming and derived-state architectural invariants.
 - **Trade-offs:** Requires maintaining JWT lifecycle and auth state across client sessions.
+
+---
+
+### ADR-016: Next.js Edge Middleware, Dynamic Pages & Dual Cookie/Header Auth
+- **Date:** 2026-11-01
+- **Status:** Accepted
+- **Context:** Consolidating application features into a single tabbed page hindered deep-linking, SEO optimization, bookmarking, and edge-level route protection. Additionally, APIs only accepting `Authorization: Bearer <token>` in headers complicated server-side rendering (SSR) and Edge middleware inspection without client-side JavaScript execution.
+- **Decision:**
+  1. **Next.js Edge Middleware (`middleware.ts`):** Enforce route protection on creator routes (`/studio`) at the edge by inspecting `rendrift_token` cookies before HTML streaming begins. Provide seamless redirects to `/login?redirect=...` and route aliases (`/signin` $\rightarrow$ `/login`, `/signup` $\rightarrow$ `/register`).
+  2. **Dedicated App Router Pages:** Decompose client views into canonical Next.js App Router paths: `/explore` (public feed), `/watch/[id]` (cinema playback with dynamic route parameter), `/studio` (ingest form + DAG monitor), `/fleet` (telemetry), `/login`, and `/register`.
+  3. **Dual Cookie and Header Auth:** Support both HTTP cookies (`rendrift_token`) and `Authorization: Bearer <token>` headers across all Go API endpoints. The client automatically syncs tokens between `localStorage` and `document.cookie`.
+  4. **Structured JSON Errors:** Standardize all backend error payloads on `{ "error": "..." }` with appropriate HTTP status codes, preventing client JSON parse errors.
+- **Why / Rationale:** Delivers full URL deep-linking, edge-enforced security, zero client flicker on protected routes, and standard REST API conventions.
+- **Trade-offs:** Requires maintaining parity between cookie and header authentication mechanisms.

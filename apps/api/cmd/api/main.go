@@ -138,12 +138,44 @@ func main() {
 	}
 }
 
-// corsMiddleware allows Next.js frontend communication
+// respondJSON writes a JSON response with status code.
+func respondJSON(w http.ResponseWriter, status int, data interface{}) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(data)
+}
+
+// respondError writes a structured JSON error.
+func respondError(w http.ResponseWriter, status int, message string) {
+	respondJSON(w, status, map[string]string{"error": message})
+}
+
+// extractToken retrieves JWT token from Authorization header, cookie, or query param.
+func extractToken(r *http.Request) string {
+	if authHeader := r.Header.Get("Authorization"); strings.HasPrefix(authHeader, "Bearer ") {
+		return strings.TrimPrefix(authHeader, "Bearer ")
+	}
+	if cookie, err := r.Cookie("rendrift_token"); err == nil && cookie.Value != "" {
+		return cookie.Value
+	}
+	if tokenParam := r.URL.Query().Get("token"); tokenParam != "" {
+		return tokenParam
+	}
+	return ""
+}
+
+// corsMiddleware allows Next.js frontend communication and media streaming
 func (s *Server) corsMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Access-Control-Allow-Origin", "*")
-		w.Header().Set("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-		w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization")
+		origin := r.Header.Get("Origin")
+		if origin == "" {
+			origin = "*"
+		}
+		w.Header().Set("Access-Control-Allow-Origin", origin)
+		w.Header().Set("Access-Control-Allow-Credentials", "true")
+		w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS")
+		w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Workspace-ID, Range")
+		w.Header().Set("Access-Control-Expose-Headers", "Content-Range, Content-Length, Accept-Ranges")
 
 		if r.Method == http.MethodOptions {
 			w.WriteHeader(http.StatusOK)
@@ -166,16 +198,10 @@ func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {
 
 // handleUpload streams video directly to MinIO using io.Copy (never buffering in RAM).
 func (s *Server) handleUpload(w http.ResponseWriter, r *http.Request) {
-	// Parse optional user authentication
+	// Parse optional user authentication (header, cookie, or query param)
 	var userID *string
-	authHeader := r.Header.Get("Authorization")
-	if strings.HasPrefix(authHeader, "Bearer ") {
-		tokenStr := strings.TrimPrefix(authHeader, "Bearer ")
+	if tokenStr := extractToken(r); tokenStr != "" {
 		if claims, err := auth.ValidateToken(tokenStr); err == nil {
-			userID = &claims.UserID
-		}
-	} else if tokenParam := r.URL.Query().Get("token"); tokenParam != "" {
-		if claims, err := auth.ValidateToken(tokenParam); err == nil {
 			userID = &claims.UserID
 		}
 	}
@@ -585,17 +611,17 @@ type LoginRequest struct {
 func (s *Server) handleRegister(w http.ResponseWriter, r *http.Request) {
 	var req RegisterRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "invalid request body", http.StatusBadRequest)
+		respondError(w, http.StatusBadRequest, "invalid request body")
 		return
 	}
 
 	req.Email = strings.TrimSpace(strings.ToLower(req.Email))
 	if req.Email == "" || !strings.Contains(req.Email, "@") {
-		http.Error(w, "valid email address required", http.StatusBadRequest)
+		respondError(w, http.StatusBadRequest, "valid email address required")
 		return
 	}
 	if len(req.Password) < 6 {
-		http.Error(w, "password must be at least 6 characters", http.StatusBadRequest)
+		respondError(w, http.StatusBadRequest, "password must be at least 6 characters")
 		return
 	}
 	if req.Name == "" {
@@ -604,7 +630,7 @@ func (s *Server) handleRegister(w http.ResponseWriter, r *http.Request) {
 
 	hash, err := auth.HashPassword(req.Password)
 	if err != nil {
-		http.Error(w, "failed to hash password", http.StatusInternalServerError)
+		respondError(w, http.StatusInternalServerError, "failed to hash password")
 		return
 	}
 
@@ -622,20 +648,28 @@ func (s *Server) handleRegister(w http.ResponseWriter, r *http.Request) {
 	if s.db != nil {
 		if err := s.db.CreateUser(r.Context(), user); err != nil {
 			log.Printf("[Auth] Register error: %v", err)
-			http.Error(w, "account with this email already exists or database error", http.StatusConflict)
+			respondError(w, http.StatusConflict, "account with this email already exists")
 			return
 		}
 	}
 
 	token, err := auth.GenerateToken(user.ID, user.Email, user.Role)
 	if err != nil {
-		http.Error(w, "failed to issue authentication token", http.StatusInternalServerError)
+		respondError(w, http.StatusInternalServerError, "failed to issue authentication token")
 		return
 	}
 
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusCreated)
-	_ = json.NewEncoder(w).Encode(map[string]interface{}{
+	// Set cookie for browser sessions & SSR middleware
+	http.SetCookie(w, &http.Cookie{
+		Name:     "rendrift_token",
+		Value:    token,
+		Path:     "/",
+		MaxAge:   7 * 24 * 3600,
+		SameSite: http.SameSiteLaxMode,
+		HttpOnly: false,
+	})
+
+	respondJSON(w, http.StatusCreated, map[string]interface{}{
 		"token": token,
 		"user":  user,
 	})
@@ -644,73 +678,81 @@ func (s *Server) handleRegister(w http.ResponseWriter, r *http.Request) {
 func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 	var req LoginRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "invalid request body", http.StatusBadRequest)
+		respondError(w, http.StatusBadRequest, "invalid request body")
 		return
 	}
 
 	req.Email = strings.TrimSpace(strings.ToLower(req.Email))
 	if req.Email == "" || req.Password == "" {
-		http.Error(w, "email and password are required", http.StatusBadRequest)
+		respondError(w, http.StatusBadRequest, "email and password are required")
 		return
 	}
 
 	if s.db == nil {
-		http.Error(w, "database unavailable", http.StatusServiceUnavailable)
+		respondError(w, http.StatusServiceUnavailable, "database unavailable")
 		return
 	}
 
 	user, err := s.db.GetUserByEmail(r.Context(), req.Email)
 	if err != nil {
 		log.Printf("[Auth] Login GetUserByEmail error for %s: %v", req.Email, err)
-		http.Error(w, "invalid email or password", http.StatusUnauthorized)
+		respondError(w, http.StatusUnauthorized, "invalid email or password")
 		return
 	}
 
 	if !auth.CheckPassword(user.PasswordHash, req.Password) {
-		log.Printf("[Auth] CheckPassword failed for user %s. Hash: %s", req.Email, user.PasswordHash)
-		http.Error(w, "invalid email or password", http.StatusUnauthorized)
+		log.Printf("[Auth] CheckPassword failed for user %s", req.Email)
+		respondError(w, http.StatusUnauthorized, "invalid email or password")
 		return
 	}
 
 	token, err := auth.GenerateToken(user.ID, user.Email, user.Role)
 	if err != nil {
-		http.Error(w, "failed to issue authentication token", http.StatusInternalServerError)
+		respondError(w, http.StatusInternalServerError, "failed to issue authentication token")
 		return
 	}
 
-	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(map[string]interface{}{
+	// Set cookie for browser sessions & SSR middleware
+	http.SetCookie(w, &http.Cookie{
+		Name:     "rendrift_token",
+		Value:    token,
+		Path:     "/",
+		MaxAge:   7 * 24 * 3600,
+		SameSite: http.SameSiteLaxMode,
+		HttpOnly: false,
+	})
+
+	respondJSON(w, http.StatusOK, map[string]interface{}{
 		"token": token,
 		"user":  user,
 	})
 }
 
 func (s *Server) handleGetMe(w http.ResponseWriter, r *http.Request) {
-	authHeader := r.Header.Get("Authorization")
-	if authHeader == "" || !strings.HasPrefix(authHeader, "Bearer ") {
-		http.Error(w, "missing or invalid authorization header", http.StatusUnauthorized)
+	tokenStr := extractToken(r)
+	if tokenStr == "" {
+		respondError(w, http.StatusUnauthorized, "missing or invalid authorization token")
 		return
 	}
-	tokenStr := strings.TrimPrefix(authHeader, "Bearer ")
+
 	claims, err := auth.ValidateToken(tokenStr)
 	if err != nil {
-		http.Error(w, "invalid or expired token", http.StatusUnauthorized)
+		respondError(w, http.StatusUnauthorized, "invalid or expired token")
 		return
 	}
 
 	if s.db == nil {
-		http.Error(w, "database unavailable", http.StatusServiceUnavailable)
+		respondError(w, http.StatusServiceUnavailable, "database unavailable")
 		return
 	}
 
 	user, err := s.db.GetUserByID(r.Context(), claims.UserID)
 	if err != nil {
-		http.Error(w, "user not found", http.StatusNotFound)
+		respondError(w, http.StatusNotFound, "user profile not found")
 		return
 	}
 
-	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(map[string]interface{}{
+	respondJSON(w, http.StatusOK, map[string]interface{}{
 		"user": user,
 	})
 }

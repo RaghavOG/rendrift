@@ -91,6 +91,7 @@ tmp/
 *.mkv
 *.avi
 *.ts
+!apps/**/*.ts
 *.m3u8
 *.jpg
 *.jpeg

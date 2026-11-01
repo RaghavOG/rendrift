@@ -1,6 +1,8 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { PublicVideo } from '../types';
 import {
   Play,
@@ -16,13 +18,14 @@ import {
 } from 'lucide-react';
 
 interface PublicVideoFeedProps {
-  onSelectVideo: (video: PublicVideo) => void;
-  onGoToStudio: () => void;
+  onSelectVideo?: (video: PublicVideo) => void;
+  onGoToStudio?: () => void;
 }
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8080';
 
 export function PublicVideoFeed({ onSelectVideo, onGoToStudio }: PublicVideoFeedProps) {
+  const router = useRouter();
   const [videos, setVideos] = useState<PublicVideo[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [searchQuery, setSearchQuery] = useState<string>('');
@@ -46,6 +49,22 @@ export function PublicVideoFeed({ onSelectVideo, onGoToStudio }: PublicVideoFeed
   useEffect(() => {
     fetchVideos();
   }, []);
+
+  const handleCardClick = (video: PublicVideo) => {
+    if (onSelectVideo) {
+      onSelectVideo(video);
+    } else {
+      router.push(`/watch/${video.id}`);
+    }
+  };
+
+  const handleStudioClick = () => {
+    if (onGoToStudio) {
+      onGoToStudio();
+    } else {
+      router.push('/studio');
+    }
+  };
 
   const formatDuration = (seconds: number) => {
     if (!seconds || isNaN(seconds)) return '00:00';
@@ -92,7 +111,7 @@ export function PublicVideoFeed({ onSelectVideo, onGoToStudio }: PublicVideoFeed
           </p>
           <div className="flex flex-wrap items-center gap-3">
             <button
-              onClick={onGoToStudio}
+              onClick={handleStudioClick}
               className="px-4 py-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-semibold text-xs flex items-center gap-2 shadow-lg shadow-cyan-500/25 transition-all transform hover:scale-105"
             >
               <span>Ingest New Media Stream</span>
@@ -171,7 +190,7 @@ export function PublicVideoFeed({ onSelectVideo, onGoToStudio }: PublicVideoFeed
               : 'Be the first creator to transcode and publish an adaptive video stream to the public feed!'}
           </p>
           <button
-            onClick={onGoToStudio}
+            onClick={handleStudioClick}
             className="px-4 py-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-semibold text-xs inline-flex items-center gap-2 shadow-lg shadow-cyan-500/25 transition-all"
           >
             <span>Upload to Rendrift</span>
@@ -183,7 +202,7 @@ export function PublicVideoFeed({ onSelectVideo, onGoToStudio }: PublicVideoFeed
           {filteredVideos.map((video) => (
             <div
               key={video.id}
-              onClick={() => onSelectVideo(video)}
+              onClick={() => handleCardClick(video)}
               className="group bg-slate-900/60 hover:bg-slate-900 border border-slate-800 hover:border-cyan-500/50 rounded-xl overflow-hidden cursor-pointer transition-all duration-300 hover:shadow-xl hover:shadow-cyan-500/10 hover:-translate-y-1 flex flex-col justify-between"
             >
               {/* Thumbnail Area */}
