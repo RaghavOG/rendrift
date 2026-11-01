@@ -87,6 +87,7 @@ uploads/
 temp/
 tmp/
 *.mp4
+!apps/web/tests/fixtures/*.mp4
 *.mov
 *.mkv
 *.avi
@@ -98,6 +99,10 @@ tmp/
 *.png
 !docs/**/*.png
 !docs/**/*.jpg
+
+# Playwright Test Artifacts
+playwright-report/
+test-results/
 
 
 # Personal notes

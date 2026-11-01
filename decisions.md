@@ -23,6 +23,7 @@ This document records all architectural, technical, and implementation decisions
 - [ADR-015: SaaS Multi-Tenant Authentication & Public Video Showcase Streaming](#adr-015-saas-multi-tenant-authentication--public-video-showcase-streaming)
 - [ADR-016: Next.js Edge Middleware, Dynamic Pages & Dual Cookie/Header Auth](#adr-016-nextjs-edge-middleware-dynamic-pages--dual-cookieheader-auth)
 - [ADR-017: Cursor Editorial Design System & Webpack Factory Desync Fix](#adr-017-cursor-editorial-design-system--webpack-factory-desync-fix)
+- [ADR-018: End-to-End Testing with Playwright & Actual Media Fixtures](#adr-018-end-to-end-testing-with-playwright--actual-media-fixtures)
 
 ---
 
@@ -237,3 +238,21 @@ This document records all architectural, technical, and implementation decisions
      - Cleaned stale development chunks and rebuilt Tailwind color scale and font mapping.
 - **Why / Rationale:** Delivers a refined, magazine-grade developer tools UI aligned with Cursor's design specifications while eliminating client runtime crashes.
 - **Trade-offs:** Custom styling migration across all front-end components.
+
+---
+
+### ADR-018: End-to-End Testing with Playwright & Actual Media Fixtures
+- **Date:** 2026-11-01
+- **Status:** Accepted
+- **Context:** The Rendrift platform evolved into a multi-tenant SaaS media engine spanning Next.js Edge middleware, Go REST streaming gateways, MinIO S3 object storage, BullMQ task runners, and Kafka event brokers. Manual browser verification was insufficient to prevent regressions across auth state, video ingestion, SSE telemetry, and adaptive playback.
+- **Decision:**
+  1. **Playwright Test Runner:** Install `@playwright/test` and Chromium headless runner in `apps/web`.
+  2. **Actual MP4 Media Fixture:** Use FFmpeg to generate a synthetically valid 720p H.264/AAC MP4 media fixture (`apps/web/tests/fixtures/test_sample.mp4`) instead of mocked binary buffers.
+  3. **Comprehensive Test Suites:**
+     - `tests/auth.spec.ts`: Edge middleware route protection (`/studio` redirect to `/login`), URL aliases (`/signin`, `/signup`), 1-click demo login, credentials login, and logout.
+     - `tests/showcase.spec.ts`: Public video feed (`/explore`), search query matching, resolution tier filters (`1080p`, `720p`, `all`), and navigation into cinema view.
+     - `tests/studio-ingest.spec.ts`: End-to-end video ingest with the real MP4 fixture, title customization, VIP queue priority, real MinIO upload via zero-buffer Go stream, Job ID assignment, and DAG task rendering with Cursor pastel timeline pills.
+     - `tests/watch-stream.spec.ts`: Dynamic cinema route (`/watch/[id]`), HLS video player initialization, OpenCV Laplacian variance thumbnail picker, ABR stream manifest specifications, direct MP4 download link, and clipboard share action.
+     - `tests/fleet.spec.ts`: Worker fleet heartbeat telemetry (`EX 30s` Redis TTL) and PostgreSQL job audit trail inspection.
+- **Why / Rationale:** Validates the entire distributed media processing stack with actual data without mocking critical I/O pipelines.
+- **Trade-offs:** Running browser automation requires headless Chromium binary installation and running dev servers.
