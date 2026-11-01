@@ -52,11 +52,12 @@ func main() {
 
 	// Kafka Consumer for media.tasks.completed
 	reader := kafka.NewReader(kafka.ReaderConfig{
-		Brokers:  []string{cfg.KafkaBrokers},
-		Topic:    events.TopicMediaTasksCompleted,
-		GroupID:  "rendrift-hls-packagers",
-		MinBytes: 10e3,
-		MaxBytes: 10e6,
+		Brokers:     []string{cfg.KafkaBrokers},
+		Topic:       events.TopicMediaTasksCompleted,
+		GroupID:     "rendrift-hls-packagers",
+		MinBytes:    10e3,
+		MaxBytes:    10e6,
+		StartOffset: kafka.FirstOffset,
 	})
 	defer reader.Close()
 

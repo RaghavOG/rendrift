@@ -337,7 +337,20 @@ func (s *Server) handleSSEProgress(w http.ResponseWriter, r *http.Request) {
 	fmt.Fprintf(w, "event: init\ndata: {\"jobId\":\"%s\",\"status\":\"connected\"}\n\n", jobID)
 	flusher.Flush()
 
-	ticker := time.NewTicker(2 * time.Second)
+	// Stream initial task states immediately upon connection
+	if s.db != nil {
+		if job, tasks, err := s.db.GetJobWithTasks(r.Context(), jobID); err == nil {
+			for _, t := range tasks {
+				fmt.Fprintf(w, "event: progress\ndata: {\"taskId\":\"%s\",\"taskType\":\"%s\",\"pct\":%d,\"status\":\"%s\"}\n\n", t.ID, t.Type, t.Progress, t.Status)
+			}
+			if job.Status == models.StatusCompleted {
+				fmt.Fprintf(w, "event: job_complete\ndata: {\"jobId\":\"%s\"}\n\n", jobID)
+			}
+			flusher.Flush()
+		}
+	}
+
+	ticker := time.NewTicker(1 * time.Second)
 	defer ticker.Stop()
 
 	notify := r.Context().Done()
@@ -346,6 +359,19 @@ func (s *Server) handleSSEProgress(w http.ResponseWriter, r *http.Request) {
 		case <-notify:
 			return
 		case <-ticker.C:
+			// Stream current task progression to connected subscriber
+			if s.db != nil {
+				if job, tasks, err := s.db.GetJobWithTasks(r.Context(), jobID); err == nil {
+					for _, t := range tasks {
+						fmt.Fprintf(w, "event: progress\ndata: {\"taskId\":\"%s\",\"taskType\":\"%s\",\"pct\":%d,\"status\":\"%s\"}\n\n", t.ID, t.Type, t.Progress, t.Status)
+					}
+					if job.Status == models.StatusCompleted {
+						fmt.Fprintf(w, "event: job_complete\ndata: {\"jobId\":\"%s\"}\n\n", jobID)
+					}
+					flusher.Flush()
+				}
+			}
+
 			// Heartbeat keepalive
 			fmt.Fprintf(w, "event: ping\ndata: {\"ts\":\"%s\"}\n\n", time.Now().UTC().Format(time.RFC3339))
 			flusher.Flush()
@@ -435,7 +461,7 @@ func (s *Server) handleRetryJob(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	_, tasks, err := s.db.GetJobWithTasks(r.Context(), jobID)
+	job, tasks, err := s.db.GetJobWithTasks(r.Context(), jobID)
 	if err != nil {
 		http.Error(w, fmt.Sprintf("job not found: %v", err), http.StatusNotFound)
 		return
@@ -443,10 +469,19 @@ func (s *Server) handleRetryJob(w http.ResponseWriter, r *http.Request) {
 
 	var requeuedIDs []string
 	for _, task := range tasks {
-		if task.Status == models.StatusFailed {
+		if task.Status != models.StatusCompleted {
 			if resetErr := s.db.ResetTask(r.Context(), task.ID); resetErr != nil {
 				log.Printf("[API] Failed to reset task %s: %v", task.ID, resetErr)
 				continue
+			}
+
+			outKey := ""
+			if task.OutputKey != nil {
+				outKey = *task.OutputKey
+			}
+			dur := 60.0
+			if job.DurationS != nil {
+				dur = *job.DurationS
 			}
 
 			if s.events != nil {
@@ -454,6 +489,9 @@ func (s *Server) handleRetryJob(w http.ResponseWriter, r *http.Request) {
 					JobID:     jobID,
 					TaskID:    task.ID,
 					TaskType:  task.Type,
+					SourceKey: job.SourceKey,
+					OutputKey: outKey,
+					DurationS: dur,
 					Priority:  2, // Elevated priority on retry
 					Timestamp: time.Now().UTC(),
 				}

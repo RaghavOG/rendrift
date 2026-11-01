@@ -51,11 +51,12 @@ func main() {
 
 	// Kafka Consumer for media.jobs.created
 	reader := kafka.NewReader(kafka.ReaderConfig{
-		Brokers:  []string{cfg.KafkaBrokers},
-		Topic:    events.TopicMediaJobsCreated,
-		GroupID:  "rendrift-job-planners",
-		MinBytes: 10e3, // 10KB
-		MaxBytes: 10e6, // 10MB
+		Brokers:     []string{cfg.KafkaBrokers},
+		Topic:       events.TopicMediaJobsCreated,
+		GroupID:     "rendrift-job-planners",
+		MinBytes:    10e3, // 10KB
+		MaxBytes:    10e6, // 10MB
+		StartOffset: kafka.FirstOffset,
 	})
 	defer reader.Close()
 

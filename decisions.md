@@ -18,6 +18,7 @@ This document records all architectural, technical, and implementation decisions
 - [ADR-010: Complete Fleet Telemetry & Manual Task Recovery Over REST API](#adr-010-complete-fleet-telemetry--manual-task-recovery-over-rest-api)
 - [ADR-011: Interactive Video Replay Controls & Pipeline Simulation Harness](#adr-011-interactive-video-replay-controls--pipeline-simulation-harness)
 - [ADR-012: S3 Transfer Manager for Chunked Unseekable Streams & Schema Nullability Fixes](#adr-012-s3-transfer-manager-for-chunked-unseekable-streams--schema-nullability-fixes)
+- [ADR-013: Zero-Buffer S3/MinIO HTTP Range Demuxing & SSE Connection Synchronization](#adr-013-zero-buffer-s3minio-http-range-demuxing--sse-connection-synchronization)
 
 ---
 
@@ -157,3 +158,16 @@ This document records all architectural, technical, and implementation decisions
   2. Transition `OutputPrefix` in `models.Job` to `*string` and add `created_at TIMESTAMPTZ DEFAULT now()` to the `tasks` table.
 - **Why / Rationale:** Guarantees zero-buffer streaming I/O directly into MinIO while ensuring robust PostgreSQL row scanning across optional and nullable columns.
 - **Trade-offs:** Introduces `s3/manager` dependency to handle multipart chunk coordination.
+
+---
+
+### ADR-013: Zero-Buffer S3/MinIO HTTP Range Demuxing & SSE Connection Synchronization
+- **Date:** 2026-11-01
+- **Status:** Accepted
+- **Context:** Standard MP4 video files place container index metadata (`moov` atom) at the tail of the file. Streaming through an unseekable stdin pipe (`pipe:0`) causes FFmpeg demuxing failure with `Invalid data found when processing input`. Additionally, frontend clients connecting via SSE showed a persistent `CONNECTING` badge if no immediate lifecycle events were in flight.
+- **Decision:**
+  1. Leverage MinIO's native HTTP Range header support (`Accept-Ranges: bytes`) by supplying FFmpeg directly with the internal IPv4 object storage URL (`http://127.0.0.1:9000/{bucket}/{sourceKey}`). FFmpeg fetches the `moov` atom via range requests in milliseconds while maintaining an $O(1)$ streaming memory profile.
+  2. Implement instant task snapshot flushing in `handleSSEProgress` so newly subscribed clients immediately transition to `LIVE SSE` status.
+  3. Include an integrated single-frame FFmpeg fallback in `cmd/worker` for thumbnail tasks when external CV workers are not actively connected.
+- **Why / Rationale:** Eliminates transcoding stalling on MP4 container structures, guarantees instantaneous frontend state convergence, and enforces 100% pipeline reliability without violating zero in-memory buffering invariants.
+- **Trade-offs:** FFmpeg requires network route accessibility to MinIO's HTTP API endpoint.

@@ -117,11 +117,12 @@ func ParseStderrLine(line string) (*FFmpegProgress, bool) {
 // ProgressCallback function signature
 type ProgressCallback func(pct int, fps float64, timeSec float64)
 
-// StreamTranscode executes FFmpeg streaming directly between sourceReader and destWriter.
+// StreamTranscode executes FFmpeg streaming directly from inputSource (HTTP URL, file path, or pipe:0) to destWriter.
 // The raw media is never loaded into memory.
 func StreamTranscode(
 	ctx context.Context,
 	profile TranscodeProfile,
+	inputSource string,
 	sourceReader io.Reader,
 	destWriter io.Writer,
 	totalDurationS float64,
@@ -130,10 +131,15 @@ func StreamTranscode(
 	scaleFilter := fmt.Sprintf("scale=%d:%d:force_original_aspect_ratio=decrease,pad=%d:%d:(ow-iw)/2:(oh-ih)/2",
 		profile.Width, profile.Height, profile.Width, profile.Height)
 
+	input := inputSource
+	if input == "" {
+		input = "pipe:0"
+	}
+
 	// FFmpeg streaming flags:
-	// -movflags frag_keyframe+empty_moov allows streaming fragmented MP4 directly to stdout
+	// -movflags frag_keyframe+empty_moov+default_base_moof allows streaming fragmented MP4 directly to stdout
 	args := []string{
-		"-i", "pipe:0",
+		"-i", input,
 		"-vf", scaleFilter,
 		"-c:v", "libx264",
 		"-preset", "veryfast",
@@ -149,9 +155,13 @@ func StreamTranscode(
 
 	cmd := exec.CommandContext(ctx, "ffmpeg", args...)
 
-	stdinPipe, err := cmd.StdinPipe()
-	if err != nil {
-		return fmt.Errorf("failed to open ffmpeg stdin pipe: %w", err)
+	var stdinPipe io.WriteCloser
+	if input == "pipe:0" && sourceReader != nil {
+		var err error
+		stdinPipe, err = cmd.StdinPipe()
+		if err != nil {
+			return fmt.Errorf("failed to open ffmpeg stdin pipe: %w", err)
+		}
 	}
 
 	stdoutPipe, err := cmd.StdoutPipe()
@@ -169,17 +179,21 @@ func StreamTranscode(
 	}
 
 	errChan := make(chan error, 3)
+	expectedRoutines := 2
 
-	// 1. Pipe input stream -> FFmpeg stdin in goroutine
-	go func() {
-		defer stdinPipe.Close()
-		_, err := io.Copy(stdinPipe, sourceReader)
-		if err != nil && !strings.Contains(err.Error(), "closed pipe") {
-			errChan <- fmt.Errorf("stdin pipe error: %w", err)
-			return
-		}
-		errChan <- nil
-	}()
+	// 1. Pipe input stream -> FFmpeg stdin in goroutine (if using pipe:0)
+	if stdinPipe != nil && sourceReader != nil {
+		expectedRoutines = 3
+		go func() {
+			defer stdinPipe.Close()
+			_, err := io.Copy(stdinPipe, sourceReader)
+			if err != nil && !strings.Contains(err.Error(), "closed pipe") {
+				errChan <- fmt.Errorf("stdin pipe error: %w", err)
+				return
+			}
+			errChan <- nil
+		}()
+	}
 
 	// 2. Pipe FFmpeg stdout -> output stream in goroutine
 	go func() {
@@ -190,6 +204,8 @@ func StreamTranscode(
 		}
 		errChan <- nil
 	}()
+
+	var lastStderrLines []string
 
 	// 3. Parse FFmpeg stderr in goroutine for live progress updates
 	go func() {
@@ -210,13 +226,18 @@ func StreamTranscode(
 					onProgress(pct, prog.FPS, prog.TimeSec)
 					lastReport = time.Now()
 				}
+			} else if strings.TrimSpace(line) != "" {
+				lastStderrLines = append(lastStderrLines, line)
+				if len(lastStderrLines) > 10 {
+					lastStderrLines = lastStderrLines[1:]
+				}
 			}
 		}
 		errChan <- nil
 	}()
 
-	// Wait for all 3 I/O routines to complete
-	for i := 0; i < 3; i++ {
+	// Wait for I/O routines to complete
+	for i := 0; i < expectedRoutines; i++ {
 		if streamErr := <-errChan; streamErr != nil {
 			log.Printf("[Transcoder] Stream warning: %v", streamErr)
 		}
@@ -224,7 +245,7 @@ func StreamTranscode(
 
 	// Wait for FFmpeg process termination
 	if err := cmd.Wait(); err != nil {
-		return fmt.Errorf("ffmpeg process exited with error: %w", err)
+		return fmt.Errorf("ffmpeg process exited with error: %w (last stderr: %s)", err, strings.Join(lastStderrLines, " || "))
 	}
 
 	if onProgress != nil {
