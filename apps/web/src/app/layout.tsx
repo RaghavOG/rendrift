@@ -4,8 +4,8 @@ import { AuthProvider } from '../context/AuthContext';
 import { Navbar } from '../components/Navbar';
 
 export const metadata: Metadata = {
-  title: 'Rendrift — Next-Gen Distributed Video Transcoder & Streaming Cloud',
-  description: 'Multi-tenant video transcoding DAG with HLS adaptive bitrate streaming',
+  title: 'Rendrift — Distributed Media Engine',
+  description: 'Next-Gen S3/MinIO Streaming Transcoder · Kafka & BullMQ DAG Backbone',
 };
 
 export default function RootLayout({
@@ -15,14 +15,22 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en">
-      <body className="bg-slate-950 text-slate-100 min-h-screen antialiased selection:bg-cyan-500 selection:text-slate-950 font-sans flex flex-col justify-between">
+      <body className="bg-canvas text-ink min-h-screen antialiased flex flex-col justify-between selection:bg-primary selection:text-white">
         <AuthProvider>
           <Navbar />
           <main className="max-w-7xl mx-auto px-4 sm:px-6 py-8 flex-1 w-full">
             {children}
           </main>
-          <footer className="border-t border-slate-800/80 py-6 text-center text-xs text-slate-500 font-mono">
-            Rendrift Cloud SaaS · Distributed Video Transcoding & Adaptive Bitrate Streaming
+          <footer className="border-t border-hairline py-8 bg-canvas text-body">
+            <div className="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-4 font-mono text-[12px]">
+              <div className="flex items-center gap-2">
+                <span className="w-2 h-2 rounded-full bg-semantic-success inline-block" />
+                <span className="text-body">Rendrift Distributed Media Engine · Zero-Buffer Streaming</span>
+              </div>
+              <div className="text-muted">
+                Kafka · BullMQ · PostgreSQL · MinIO S3 · FFmpeg
+              </div>
+            </div>
           </footer>
         </AuthProvider>
       </body>

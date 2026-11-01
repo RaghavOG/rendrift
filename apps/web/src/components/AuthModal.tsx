@@ -63,26 +63,26 @@ export function AuthModal({ isOpen, onClose, defaultMode = 'login' }: AuthModalP
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-in fade-in duration-200">
-      <div className="relative w-full max-w-md bg-slate-900 border border-slate-800 rounded-2xl shadow-2xl overflow-hidden p-6 text-slate-100">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink/60 animate-in fade-in duration-200">
+      <div className="relative w-full max-w-md bg-surface-card border border-hairline rounded-lg p-8 text-ink">
         {/* Close Button */}
         <button
           onClick={onClose}
-          className="absolute top-4 right-4 p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
+          className="absolute top-4 right-4 p-1.5 rounded-md text-muted hover:text-ink hover:bg-canvas-soft transition-colors"
         >
-          <X className="w-5 h-5" />
+          <X className="w-4 h-4" />
         </button>
 
         {/* Header */}
         <div className="text-center mb-6">
-          <div className="inline-flex items-center justify-center w-12 h-12 rounded-xl bg-gradient-to-tr from-cyan-500 to-blue-600 text-white shadow-lg shadow-cyan-500/30 mb-3">
-            <ShieldCheck className="w-6 h-6" />
+          <div className="inline-flex items-center justify-center w-10 h-10 rounded-md bg-ink text-canvas mb-3">
+            <ShieldCheck className="w-5 h-5 text-canvas" />
           </div>
-          <h2 className="text-xl font-bold tracking-tight text-white">
+          <h2 className="text-[22px] font-normal tracking-display-sm text-ink font-display">
             {mode === 'login' ? 'Sign in to Rendrift' : 'Create your Rendrift account'}
           </h2>
-          <p className="text-xs text-slate-400 mt-1">
-            Access your cloud transcode DAGs, adaptive video streams, and media storage
+          <p className="text-[13px] text-body mt-1">
+            Access your distributed transcode DAGs, adaptive video streams, and cloud storage
           </p>
         </div>
 
@@ -92,33 +92,33 @@ export function AuthModal({ isOpen, onClose, defaultMode = 'login' }: AuthModalP
             type="button"
             onClick={handleDemoSignIn}
             disabled={isSubmitting}
-            className="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-cyan-500/20 via-blue-500/20 to-purple-500/20 hover:from-cyan-500/30 hover:via-blue-500/30 hover:to-purple-500/30 border border-cyan-500/40 hover:border-cyan-400/60 text-cyan-300 font-medium text-xs flex items-center justify-center gap-2 shadow-sm transition-all group"
+            className="w-full py-2.5 px-4 rounded-md bg-canvas-soft hover:bg-hairline-soft border border-hairline text-ink font-medium text-[13px] flex items-center justify-center gap-2 transition-colors"
           >
-            <Sparkles className="w-4 h-4 text-cyan-400 group-hover:rotate-12 transition-transform" />
+            <Sparkles className="w-4 h-4 text-primary" />
             <span>Instant Access: 1-Click Demo Account</span>
           </button>
         </div>
 
         <div className="relative flex items-center justify-center mb-5">
-          <div className="border-t border-slate-800 w-full" />
-          <span className="bg-slate-900 px-3 text-[11px] font-mono uppercase tracking-wider text-slate-500">
-            or continue with email
+          <div className="border-t border-hairline w-full" />
+          <span className="bg-surface-card px-3 text-[11px] font-mono uppercase tracking-caption text-muted">
+            or continue with credentials
           </span>
-          <div className="border-t border-slate-800 w-full" />
+          <div className="border-t border-hairline w-full" />
         </div>
 
         {/* Tab switch */}
-        <div className="flex bg-slate-950/80 p-1 rounded-xl border border-slate-800 mb-5">
+        <div className="flex bg-canvas-soft p-1 rounded-md border border-hairline mb-5">
           <button
             type="button"
             onClick={() => {
               setMode('login');
               setError(null);
             }}
-            className={`flex-1 py-1.5 text-xs font-semibold rounded-lg transition-all ${
+            className={`flex-1 py-1.5 text-[13px] font-medium rounded-xs transition-colors ${
               mode === 'login'
-                ? 'bg-cyan-500/20 text-cyan-300 border border-cyan-500/30 shadow-sm'
-                : 'text-slate-400 hover:text-slate-200'
+                ? 'bg-surface-card text-ink border border-hairline font-semibold'
+                : 'text-muted hover:text-ink'
             }`}
           >
             Sign In
@@ -129,10 +129,10 @@ export function AuthModal({ isOpen, onClose, defaultMode = 'login' }: AuthModalP
               setMode('register');
               setError(null);
             }}
-            className={`flex-1 py-1.5 text-xs font-semibold rounded-lg transition-all ${
+            className={`flex-1 py-1.5 text-[13px] font-medium rounded-xs transition-colors ${
               mode === 'register'
-                ? 'bg-cyan-500/20 text-cyan-300 border border-cyan-500/30 shadow-sm'
-                : 'text-slate-400 hover:text-slate-200'
+                ? 'bg-surface-card text-ink border border-hairline font-semibold'
+                : 'text-muted hover:text-ink'
             }`}
           >
             Create Account
@@ -140,7 +140,7 @@ export function AuthModal({ isOpen, onClose, defaultMode = 'login' }: AuthModalP
         </div>
 
         {error && (
-          <div className="mb-4 p-3 rounded-lg bg-red-950/50 border border-red-800/60 text-red-300 text-xs flex items-center gap-2">
+          <div className="mb-4 p-3 rounded-md bg-semantic-error/10 border border-semantic-error/20 text-semantic-error text-[12px] flex items-center gap-2">
             <span>{error}</span>
           </div>
         )}
@@ -149,40 +149,40 @@ export function AuthModal({ isOpen, onClose, defaultMode = 'login' }: AuthModalP
         <form onSubmit={handleSubmit} className="space-y-4">
           {mode === 'register' && (
             <div>
-              <label className="block text-xs font-medium text-slate-300 mb-1.5">Full Name</label>
+              <label className="block text-[12px] font-medium text-ink mb-1.5">Full Name</label>
               <div className="relative">
-                <UserIcon className="absolute left-3 top-2.5 w-4 h-4 text-slate-500" />
+                <UserIcon className="absolute left-3 top-3 w-4 h-4 text-muted" />
                 <input
                   type="text"
                   required
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   placeholder="Alex Rivers"
-                  className="w-full bg-slate-950/90 border border-slate-800 focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500 rounded-xl pl-9 pr-3 py-2 text-xs text-white placeholder-slate-600 transition-colors outline-none"
+                  className="w-full bg-surface-card border border-hairline focus:border-ink rounded-md pl-9 pr-3 py-2 text-[13px] text-ink placeholder-muted transition-colors outline-none h-11"
                 />
               </div>
             </div>
           )}
 
           <div>
-            <label className="block text-xs font-medium text-slate-300 mb-1.5">Email Address</label>
+            <label className="block text-[12px] font-medium text-ink mb-1.5">Email Address</label>
             <div className="relative">
-              <Mail className="absolute left-3 top-2.5 w-4 h-4 text-slate-500" />
+              <Mail className="absolute left-3 top-3 w-4 h-4 text-muted" />
               <input
                 type="email"
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="alex@rendrift.io"
-                className="w-full bg-slate-950/90 border border-slate-800 focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500 rounded-xl pl-9 pr-3 py-2 text-xs text-white placeholder-slate-600 transition-colors outline-none"
+                placeholder="demo@rendrift.io"
+                className="w-full bg-surface-card border border-hairline focus:border-ink rounded-md pl-9 pr-3 py-2 text-[13px] text-ink placeholder-muted transition-colors outline-none h-11"
               />
             </div>
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-300 mb-1.5">Password</label>
+            <label className="block text-[12px] font-medium text-ink mb-1.5">Password</label>
             <div className="relative">
-              <Lock className="absolute left-3 top-2.5 w-4 h-4 text-slate-500" />
+              <Lock className="absolute left-3 top-3 w-4 h-4 text-muted" />
               <input
                 type="password"
                 required
@@ -190,7 +190,7 @@ export function AuthModal({ isOpen, onClose, defaultMode = 'login' }: AuthModalP
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••••"
-                className="w-full bg-slate-950/90 border border-slate-800 focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500 rounded-xl pl-9 pr-3 py-2 text-xs text-white placeholder-slate-600 transition-colors outline-none"
+                className="w-full bg-surface-card border border-hairline focus:border-ink rounded-md pl-9 pr-3 py-2 text-[13px] text-ink placeholder-muted transition-colors outline-none h-11"
               />
             </div>
           </div>
@@ -198,7 +198,7 @@ export function AuthModal({ isOpen, onClose, defaultMode = 'login' }: AuthModalP
           <button
             type="submit"
             disabled={isSubmitting}
-            className="w-full py-2.5 px-4 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-semibold text-xs flex items-center justify-center gap-2 shadow-lg shadow-cyan-500/25 transition-all mt-2 disabled:opacity-50"
+            className="w-full h-10 px-4 rounded-md bg-primary hover:bg-primary-hover active:bg-primary-active text-white font-medium text-[14px] flex items-center justify-center gap-2 transition-colors mt-2 disabled:opacity-50"
           >
             {isSubmitting ? (
               <Loader2 className="w-4 h-4 animate-spin" />
@@ -210,8 +210,8 @@ export function AuthModal({ isOpen, onClose, defaultMode = 'login' }: AuthModalP
           </button>
         </form>
 
-        <p className="text-[11px] text-slate-500 text-center mt-4">
-          By signing in, you agree to Rendrift's Media Pipeline Terms & Architecture Policies.
+        <p className="text-[11px] text-muted text-center mt-5">
+          By signing in, you agree to Rendrift's Media Pipeline Terms & Policies.
         </p>
       </div>
     </div>

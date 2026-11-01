@@ -22,6 +22,7 @@ This document records all architectural, technical, and implementation decisions
 - [ADR-014: Dual-Channel Real-Time State Convergence & Smart Heuristic AI Fallback](#adr-014-dual-channel-real-time-state-convergence--smart-heuristic-ai-fallback)
 - [ADR-015: SaaS Multi-Tenant Authentication & Public Video Showcase Streaming](#adr-015-saas-multi-tenant-authentication--public-video-showcase-streaming)
 - [ADR-016: Next.js Edge Middleware, Dynamic Pages & Dual Cookie/Header Auth](#adr-016-nextjs-edge-middleware-dynamic-pages--dual-cookieheader-auth)
+- [ADR-017: Cursor Editorial Design System & Webpack Factory Desync Fix](#adr-017-cursor-editorial-design-system--webpack-factory-desync-fix)
 
 ---
 
@@ -215,3 +216,24 @@ This document records all architectural, technical, and implementation decisions
   4. **Structured JSON Errors:** Standardize all backend error payloads on `{ "error": "..." }` with appropriate HTTP status codes, preventing client JSON parse errors.
 - **Why / Rationale:** Delivers full URL deep-linking, edge-enforced security, zero client flicker on protected routes, and standard REST API conventions.
 - **Trade-offs:** Requires maintaining parity between cookie and header authentication mechanisms.
+
+---
+
+### ADR-017: Cursor Editorial Design System & Webpack Factory Desync Fix
+- **Date:** 2026-11-01
+- **Status:** Accepted
+- **Context:** The application utilized an aggressive dark-mode aesthetic with cyan and emerald neon badges that lacked developer-brand calm. Concurrently, a runtime error `TypeError: Cannot read properties of undefined (reading 'call')` was encountered in Webpack module factory compilation, exacerbated by optional callback invocation in `JobHistory.tsx` and Windows symlink limitations with Next.js `output: 'standalone'`.
+- **Decision:**
+  1. **Cursor Editorial Design Analysis System:** Adopt Cursor's quietly confident developer-tools design tokens:
+     - Warm-cream editorial canvas floor (`#f7f7f4` / `canvas-soft: #fafaf7`) instead of dark IDE atmosphere.
+     - Warm near-black ink (`#26251e`) for body and display headings.
+     - Display weight set to 400 with negative letter spacing (`-2.16px` for mega, `-0.72px` for lg).
+     - Single brand voltage color: **Cursor Orange** (`#f54e00`, active `#d04200`) reserved for primary CTAs and brand identity.
+     - Signature pastel AI-action timeline pills (thinking: `#dfa88f`, grep: `#9fc9a2`, read: `#9fbbe0`, edit: `#c0a8dd`, done: `#c08532`) mapped directly to DAG stage telemetry.
+     - Hairline-only depth (`#e6e5e0`), zero drop shadows, 8px CTA radius, and JetBrains Mono monospace code surfaces.
+  2. **Webpack Module Resolution & Standalone Config Fix:**
+     - Guarded optional event callbacks `onSelectJob` and `currentJobId` in `JobHistory.tsx`.
+     - Made `output: standalone` conditional on `process.env.NEXT_STANDALONE` in `next.config.js` to avoid Windows development symlink EPERM failures.
+     - Cleaned stale development chunks and rebuilt Tailwind color scale and font mapping.
+- **Why / Rationale:** Delivers a refined, magazine-grade developer tools UI aligned with Cursor's design specifications while eliminating client runtime crashes.
+- **Trade-offs:** Custom styling migration across all front-end components.

@@ -13,7 +13,6 @@ import {
   Sparkles,
   LogOut,
   User as UserIcon,
-  ShieldCheck,
   Plus,
 } from 'lucide-react';
 
@@ -34,49 +33,44 @@ export function Navbar({ activeVideoTitle }: NavbarProps) {
 
   return (
     <>
-      <header className="border-b border-slate-800/80 bg-slate-950/80 backdrop-blur-md sticky top-0 z-40 px-6 py-3.5">
-        <div className="max-w-7xl mx-auto flex items-center justify-between">
+      <header className="border-b border-hairline bg-canvas sticky top-0 z-40 px-6 h-16 flex items-center">
+        <div className="max-w-7xl mx-auto w-full flex items-center justify-between">
           {/* Brand Logo & Tagline */}
-          <div className="flex items-center gap-6">
+          <div className="flex items-center gap-8">
             <Link href="/explore" className="flex items-center gap-3 group">
-              <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-cyan-500 to-blue-600 flex items-center justify-center font-bold text-white shadow-lg shadow-cyan-500/25 ring-1 ring-white/20 group-hover:scale-105 transition-transform">
+              <div className="w-8 h-8 rounded-md bg-ink flex items-center justify-center font-bold text-canvas text-sm shadow-none">
                 R
               </div>
-              <div>
-                <div className="flex items-center gap-2">
-                  <span className="text-lg font-bold tracking-tight text-white group-hover:text-cyan-400 transition-colors">
-                    Rendrift
-                  </span>
-                  <span className="text-[10px] uppercase font-mono tracking-wider bg-cyan-950/80 text-cyan-400 border border-cyan-800/60 px-2 py-0.5 rounded-full font-semibold">
-                    SaaS Cloud
-                  </span>
-                </div>
-                <p className="text-slate-400 text-[11px] -mt-0.5 hidden sm:block">
-                  Adaptive Streaming & Transcode DAG
-                </p>
+              <div className="flex items-center gap-2">
+                <span className="text-[17px] font-semibold tracking-tight text-ink">
+                  Rendrift
+                </span>
+                <span className="text-[10px] uppercase font-mono tracking-wider bg-surface-strong text-ink px-2 py-0.5 rounded-pill font-semibold">
+                  Cloud
+                </span>
               </div>
             </Link>
 
             {/* Navigation Tabs */}
-            <nav className="hidden md:flex items-center bg-slate-900/80 border border-slate-800 rounded-xl p-1 gap-1">
+            <nav className="hidden md:flex items-center gap-1">
               <Link
                 href="/explore"
-                className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all ${
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-[14px] font-medium transition-colors ${
                   isExploreActive
-                    ? 'bg-cyan-500/20 text-cyan-300 border border-cyan-500/30 shadow-sm'
-                    : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/50'
+                    ? 'bg-surface-card text-ink border border-hairline-strong'
+                    : 'text-muted hover:text-ink hover:bg-hairline-soft'
                 }`}
               >
                 <Compass className="w-3.5 h-3.5" />
-                <span>Explore Showcase</span>
+                <span>Showcase</span>
               </Link>
 
               <Link
                 href="/studio"
-                className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all ${
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-[14px] font-medium transition-colors ${
                   isStudioActive
-                    ? 'bg-cyan-500/20 text-cyan-300 border border-cyan-500/30 shadow-sm'
-                    : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/50'
+                    ? 'bg-surface-card text-ink border border-hairline-strong'
+                    : 'text-muted hover:text-ink hover:bg-hairline-soft'
                 }`}
               >
                 <UploadCloud className="w-3.5 h-3.5" />
@@ -84,68 +78,63 @@ export function Navbar({ activeVideoTitle }: NavbarProps) {
               </Link>
 
               {isWatchActive && (
-                <div
-                  className="flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-cyan-500/20 text-cyan-300 border border-cyan-500/30 shadow-sm"
-                >
-                  <Film className="w-3.5 h-3.5" />
-                  <span>Watching Stream</span>
-                  <span className="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-pulse" />
+                <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-md text-[14px] font-medium bg-surface-card text-ink border border-hairline-strong">
+                  <Film className="w-3.5 h-3.5 text-primary" />
+                  <span>Stream</span>
+                  <span className="w-1.5 h-1.5 rounded-full bg-primary animate-pulse" />
                 </div>
               )}
 
               <Link
                 href="/fleet"
-                className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all ${
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-[14px] font-medium transition-colors ${
                   isFleetActive
-                    ? 'bg-cyan-500/20 text-cyan-300 border border-cyan-500/30 shadow-sm'
-                    : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/50'
+                    ? 'bg-surface-card text-ink border border-hairline-strong'
+                    : 'text-muted hover:text-ink hover:bg-hairline-soft'
                 }`}
               >
                 <Server className="w-3.5 h-3.5" />
-                <span>Cluster Fleet</span>
+                <span>Fleet Nodes</span>
               </Link>
             </nav>
           </div>
 
           {/* Right Area: System Status & Auth Actions */}
           <div className="flex items-center gap-3">
-            <div className="hidden lg:flex items-center gap-2 bg-emerald-950/40 border border-emerald-800/50 text-emerald-400 text-[11px] font-mono px-2.5 py-1 rounded-full">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-              <span>FLEET ONLINE</span>
+            <div className="hidden lg:flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-[0.88px] text-body bg-canvas-soft border border-hairline px-2.5 py-1 rounded-pill">
+              <span className="w-1.5 h-1.5 rounded-full bg-semantic-success" />
+              <span>Fleet Online</span>
             </div>
 
             {isAuthenticated && user ? (
-              <div className="flex items-center gap-2.5">
+              <div className="flex items-center gap-3">
                 <Link
                   href="/studio"
-                  className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-semibold text-xs transition-all shadow-md shadow-cyan-500/20"
+                  className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md bg-primary hover:bg-primary-hover text-white text-[13px] font-medium transition-colors"
                 >
                   <Plus className="w-3.5 h-3.5" />
-                  <span>New Upload</span>
+                  <span>New Ingest</span>
                 </Link>
 
-                <div className="flex items-center gap-3 bg-slate-900/90 border border-slate-800 rounded-xl px-3 py-1.5">
+                <div className="flex items-center gap-2.5 bg-surface-card border border-hairline rounded-md px-2.5 py-1.5">
                   <img
                     src={
                       user.avatarUrl ||
                       `https://api.dicebear.com/7.x/initials/svg?seed=${user.name}`
                     }
                     alt={user.name}
-                    className="w-6 h-6 rounded-full object-cover border border-slate-700"
+                    className="w-5 h-5 rounded-full object-cover border border-hairline"
                   />
                   <div className="hidden sm:block text-left">
-                    <div className="text-xs font-semibold text-slate-200 leading-tight">
+                    <span className="text-[13px] font-medium text-ink block leading-tight">
                       {user.name}
-                    </div>
-                    <div className="text-[10px] text-cyan-400 font-mono capitalize leading-tight">
-                      {user.role}
-                    </div>
+                    </span>
                   </div>
 
                   <button
                     onClick={logout}
                     title="Sign Out"
-                    className="text-slate-400 hover:text-red-400 p-1 rounded-lg hover:bg-slate-800/80 transition-colors ml-1"
+                    className="text-muted hover:text-semantic-error p-1 rounded-xs transition-colors ml-1"
                   >
                     <LogOut className="w-3.5 h-3.5" />
                   </button>
@@ -156,15 +145,15 @@ export function Navbar({ activeVideoTitle }: NavbarProps) {
                 <button
                   type="button"
                   onClick={() => demoLogin()}
-                  className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-gradient-to-r from-cyan-500/10 to-blue-500/10 hover:from-cyan-500/20 hover:to-blue-500/20 border border-cyan-500/30 text-cyan-300 text-xs font-medium transition-all"
+                  className="hidden sm:inline-flex items-center gap-1.5 px-3 py-2 rounded-md bg-surface-card hover:bg-hairline-soft border border-hairline text-ink text-[13px] font-medium transition-colors"
                 >
-                  <Sparkles className="w-3.5 h-3.5 text-cyan-400" />
+                  <Sparkles className="w-3.5 h-3.5 text-primary" />
                   <span>1-Click Demo</span>
                 </button>
 
                 <Link
                   href="/login"
-                  className="px-3.5 py-1.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 text-xs font-semibold shadow-md shadow-cyan-500/20 transition-all inline-block"
+                  className="inline-flex items-center px-4 py-2 rounded-md bg-primary hover:bg-primary-hover text-white text-[13px] font-medium transition-colors"
                 >
                   Sign In
                 </Link>
@@ -172,38 +161,38 @@ export function Navbar({ activeVideoTitle }: NavbarProps) {
             )}
           </div>
         </div>
-
-        {/* Mobile Navigation Bar */}
-        <div className="flex md:hidden items-center justify-around mt-3 pt-2 border-t border-slate-800/60">
-          <Link
-            href="/explore"
-            className={`flex items-center gap-1 py-1 text-xs font-semibold ${
-              isExploreActive ? 'text-cyan-400' : 'text-slate-400'
-            }`}
-          >
-            <Compass className="w-3.5 h-3.5" />
-            <span>Explore</span>
-          </Link>
-          <Link
-            href="/studio"
-            className={`flex items-center gap-1 py-1 text-xs font-semibold ${
-              isStudioActive ? 'text-cyan-400' : 'text-slate-400'
-            }`}
-          >
-            <UploadCloud className="w-3.5 h-3.5" />
-            <span>Studio</span>
-          </Link>
-          <Link
-            href="/fleet"
-            className={`flex items-center gap-1 py-1 text-xs font-semibold ${
-              isFleetActive ? 'text-cyan-400' : 'text-slate-400'
-            }`}
-          >
-            <Server className="w-3.5 h-3.5" />
-            <span>Fleet</span>
-          </Link>
-        </div>
       </header>
+
+      {/* Mobile Navigation Bar */}
+      <div className="flex md:hidden items-center justify-around bg-canvas border-b border-hairline px-4 py-2">
+        <Link
+          href="/explore"
+          className={`flex items-center gap-1 py-1 text-[13px] font-medium ${
+            isExploreActive ? 'text-primary' : 'text-muted'
+          }`}
+        >
+          <Compass className="w-3.5 h-3.5" />
+          <span>Showcase</span>
+        </Link>
+        <Link
+          href="/studio"
+          className={`flex items-center gap-1 py-1 text-[13px] font-medium ${
+            isStudioActive ? 'text-primary' : 'text-muted'
+          }`}
+        >
+          <UploadCloud className="w-3.5 h-3.5" />
+          <span>Studio</span>
+        </Link>
+        <Link
+          href="/fleet"
+          className={`flex items-center gap-1 py-1 text-[13px] font-medium ${
+            isFleetActive ? 'text-primary' : 'text-muted'
+          }`}
+        >
+          <Server className="w-3.5 h-3.5" />
+          <span>Fleet</span>
+        </Link>
+      </div>
 
       <AuthModal
         isOpen={isAuthModalOpen}

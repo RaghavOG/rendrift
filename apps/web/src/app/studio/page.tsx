@@ -11,7 +11,6 @@ import {
   Layers,
   ShieldCheck,
   ArrowRight,
-  Film,
   Sparkles,
 } from 'lucide-react';
 
@@ -53,40 +52,40 @@ export default function StudioPage() {
   };
 
   return (
-    <div className="space-y-7 animate-in fade-in duration-200">
+    <div className="space-y-8">
       {/* Architectural Invariants Bar */}
       <section className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <div className="bg-slate-900/40 border border-slate-800/80 hover:border-slate-700/80 rounded-2xl p-4 flex items-center gap-3.5 backdrop-blur-sm transition-all shadow-sm">
-          <div className="p-2.5 rounded-xl bg-cyan-950/80 text-cyan-400 border border-cyan-800/60 shadow-sm">
-            <Radio className="w-4 h-4" />
+        <div className="bg-surface-card border border-hairline rounded-lg p-4 flex items-center gap-3">
+          <div className="p-2 rounded-md bg-canvas-soft text-ink border border-hairline">
+            <Radio className="w-4 h-4 text-primary" />
           </div>
           <div>
-            <h3 className="text-xs font-semibold text-slate-200">Zero-Buffer I/O Pipeline</h3>
-            <p className="text-[11px] text-slate-400 mt-0.5">
-              Pipes MinIO ◄► FFmpeg without buffering full files in RAM
+            <h3 className="text-[13px] font-semibold text-ink">Zero-Buffer I/O Pipeline</h3>
+            <p className="text-[12px] text-body mt-0.5">
+              Pipes MinIO ◄► FFmpeg without holding full file in RAM
             </p>
           </div>
         </div>
 
-        <div className="bg-slate-900/40 border border-slate-800/80 hover:border-slate-700/80 rounded-2xl p-4 flex items-center gap-3.5 backdrop-blur-sm transition-all shadow-sm">
-          <div className="p-2.5 rounded-xl bg-blue-950/80 text-blue-400 border border-blue-800/60 shadow-sm">
-            <Layers className="w-4 h-4" />
+        <div className="bg-surface-card border border-hairline rounded-lg p-4 flex items-center gap-3">
+          <div className="p-2 rounded-md bg-canvas-soft text-ink border border-hairline">
+            <Layers className="w-4 h-4 text-timeline-edit" />
           </div>
           <div>
-            <h3 className="text-xs font-semibold text-slate-200">Subtask DAG Architecture</h3>
-            <p className="text-[11px] text-slate-400 mt-0.5">
+            <h3 className="text-[13px] font-semibold text-ink">Subtask DAG Architecture</h3>
+            <p className="text-[12px] text-body mt-0.5">
               Parallel 1080p, 720p, 480p, 360p with fan-in HLS packaging
             </p>
           </div>
         </div>
 
-        <div className="bg-slate-900/40 border border-slate-800/80 hover:border-slate-700/80 rounded-2xl p-4 flex items-center gap-3.5 backdrop-blur-sm transition-all shadow-sm">
-          <div className="p-2.5 rounded-xl bg-emerald-950/80 text-emerald-400 border border-emerald-800/60 shadow-sm">
-            <ShieldCheck className="w-4 h-4" />
+        <div className="bg-surface-card border border-hairline rounded-lg p-4 flex items-center gap-3">
+          <div className="p-2 rounded-md bg-canvas-soft text-ink border border-hairline">
+            <ShieldCheck className="w-4 h-4 text-semantic-success" />
           </div>
           <div>
-            <h3 className="text-xs font-semibold text-slate-200">Derived Job State Invariant</h3>
-            <p className="text-[11px] text-slate-400 mt-0.5">
+            <h3 className="text-[13px] font-semibold text-ink">Derived Job State Invariant</h3>
+            <p className="text-[12px] text-body mt-0.5">
               Single source of truth in PostgreSQL tasks table. Zero drift.
             </p>
           </div>
@@ -111,21 +110,21 @@ export default function StudioPage() {
 
           {/* Quick Watch Action Bar if Completed */}
           {jobStatus === 'completed' && activeJobId && (
-            <div className="mt-4 p-4 rounded-xl bg-gradient-to-r from-cyan-950/60 via-slate-900 to-slate-900 border border-cyan-800/60 flex items-center justify-between animate-in fade-in">
+            <div className="mt-4 p-4 rounded-lg bg-surface-card border border-hairline-strong flex items-center justify-between">
               <div className="flex items-center gap-3">
-                <div className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-ping" />
+                <span className="w-2 h-2 rounded-full bg-timeline-done inline-block" />
                 <div>
-                  <div className="text-xs font-semibold text-white">
-                    Transcoding Pipeline Completed!
+                  <div className="text-[13px] font-semibold text-ink">
+                    Transcoding Pipeline Completed
                   </div>
-                  <div className="text-[11px] text-slate-400">
-                    Multi-bitrate HLS package and OpenCV thumbnail gallery are ready for playback.
+                  <div className="text-[12px] text-body">
+                    Multi-bitrate HLS package and OpenCV thumbnail gallery ready for adaptive playback.
                   </div>
                 </div>
               </div>
               <Link
                 href={`/watch/${activeJobId}`}
-                className="px-4 py-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-semibold text-xs flex items-center gap-1.5 shadow-lg shadow-cyan-500/25 transition-all"
+                className="px-4 py-2 rounded-md bg-primary hover:bg-primary-hover active:bg-primary-active text-white font-medium text-[13px] flex items-center gap-1.5 transition-colors"
               >
                 <span>Open Watch Page</span>
                 <ArrowRight className="w-3.5 h-3.5" />
@@ -136,7 +135,7 @@ export default function StudioPage() {
       </div>
 
       {/* Recent Job History Audit */}
-      <div className="pt-2">
+      <div>
         <JobHistory currentJobId={activeJobId} onSelectJob={handleSelectJob} />
       </div>
     </div>

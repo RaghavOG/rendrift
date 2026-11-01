@@ -3,34 +3,33 @@
 import React from 'react';
 import { WorkerFleetStatus } from '../../components/WorkerFleetStatus';
 import { JobHistory } from '../../components/JobHistory';
-import { Server, Activity, ShieldCheck } from 'lucide-react';
 
 export default function FleetPage() {
   return (
-    <div className="space-y-8 animate-in fade-in duration-200">
+    <div className="space-y-8">
       {/* Fleet Hero Banner */}
-      <div className="rounded-2xl bg-slate-900/40 border border-slate-800 p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="bg-surface-card border border-hairline rounded-lg p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-6">
         <div>
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-950/80 border border-emerald-800/60 text-emerald-400 text-xs font-semibold mb-2">
-            <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+          <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-pill bg-timeline-grep/30 border border-timeline-grep text-ink text-[11px] font-mono uppercase tracking-caption font-semibold mb-3">
+            <span className="w-1.5 h-1.5 rounded-full bg-semantic-success" />
             <span>Distributed Cluster Telemetry</span>
           </div>
-          <h1 className="text-xl font-bold text-white tracking-tight">
+          <h1 className="text-[26px] font-normal tracking-display-md text-ink font-display">
             Transcode Fleet Nodes & Worker Heartbeats
           </h1>
-          <p className="text-xs text-slate-400 mt-1 max-w-xl">
+          <p className="text-[13px] text-body mt-1 max-w-xl">
             Real-time node discovery monitored via Redis TTL keys (30s timeout). Automatically reassigns stalled DAG nodes upon worker termination.
           </p>
         </div>
 
         <div className="flex items-center gap-3">
-          <div className="p-3 bg-slate-950 border border-slate-800 rounded-xl text-center min-w-[100px]">
-            <div className="text-lg font-bold text-cyan-400 font-mono">4</div>
-            <div className="text-[10px] text-slate-500 uppercase font-mono">Active Nodes</div>
+          <div className="p-3 bg-canvas-soft border border-hairline rounded-md text-center min-w-[100px]">
+            <div className="text-[20px] font-mono font-medium text-ink">4</div>
+            <div className="text-[10px] text-muted uppercase font-mono tracking-caption">Active Nodes</div>
           </div>
-          <div className="p-3 bg-slate-950 border border-slate-800 rounded-xl text-center min-w-[100px]">
-            <div className="text-lg font-bold text-emerald-400 font-mono">100%</div>
-            <div className="text-[10px] text-slate-500 uppercase font-mono">Uptime</div>
+          <div className="p-3 bg-canvas-soft border border-hairline rounded-md text-center min-w-[100px]">
+            <div className="text-[20px] font-mono font-medium text-semantic-success">100%</div>
+            <div className="text-[10px] text-muted uppercase font-mono tracking-caption">Uptime</div>
           </div>
         </div>
       </div>

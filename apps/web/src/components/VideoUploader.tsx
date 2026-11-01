@@ -8,10 +8,9 @@ import {
   CheckCircle,
   AlertCircle,
   Loader2,
-  Zap,
   Globe,
   Lock,
-  Sparkles,
+  ArrowRight,
 } from 'lucide-react';
 
 interface VideoUploaderProps {
@@ -131,21 +130,19 @@ export function VideoUploader({ onUploadSuccess }: VideoUploaderProps) {
   };
 
   return (
-    <div className="bg-slate-900/60 border border-slate-800/80 hover:border-slate-700/80 transition-all rounded-2xl p-6 shadow-xl backdrop-blur-sm flex flex-col justify-between h-full">
+    <div className="bg-surface-card border border-hairline rounded-lg p-6 flex flex-col justify-between h-full">
       <div>
         <div className="flex items-center justify-between mb-2">
-          <h2 className="text-base font-semibold text-white flex items-center gap-2.5">
-            <div className="p-1.5 rounded-lg bg-cyan-950/80 border border-cyan-800/60 text-cyan-400">
-              <UploadCloud className="w-4 h-4" />
-            </div>
+          <h2 className="text-[18px] font-semibold text-ink flex items-center gap-2">
+            <UploadCloud className="w-4 h-4 text-primary" />
             Ingest Source Video
           </h2>
-          <span className="text-[10px] font-mono bg-cyan-950/80 text-cyan-400 border border-cyan-800/60 px-2 py-0.5 rounded-full">
+          <span className="text-[10px] font-mono bg-canvas-soft text-body border border-hairline px-2 py-0.5 rounded-pill uppercase">
             Zero-Buffer I/O
           </span>
         </div>
-        <p className="text-slate-400 text-xs mb-4">
-          Streams directly from your browser to MinIO via Go <code className="text-cyan-400 font-mono">io.Copy</code> pipe.
+        <p className="text-body text-[13px] mb-5">
+          Streams directly from your browser to MinIO via Go <code className="text-ink font-mono bg-canvas-soft px-1 py-0.5 rounded-xs border border-hairline">io.Copy</code> pipe.
         </p>
 
         {/* Drag and Drop Zone */}
@@ -155,10 +152,10 @@ export function VideoUploader({ onUploadSuccess }: VideoUploaderProps) {
           onDragOver={handleDrag}
           onDrop={handleDrop}
           onClick={() => fileInputRef.current?.click()}
-          className={`border-2 border-dashed rounded-xl p-6 flex flex-col items-center justify-center cursor-pointer transition-all ${
+          className={`border border-dashed rounded-md p-6 flex flex-col items-center justify-center cursor-pointer transition-colors ${
             dragActive
-              ? 'border-cyan-400 bg-cyan-950/30 scale-[1.01]'
-              : 'border-slate-800 hover:border-cyan-500/50 bg-slate-950/80 hover:bg-slate-950'
+              ? 'border-primary bg-canvas-soft'
+              : 'border-hairline-strong hover:border-ink bg-canvas-soft/50 hover:bg-canvas-soft'
           }`}
         >
           <input
@@ -170,78 +167,78 @@ export function VideoUploader({ onUploadSuccess }: VideoUploaderProps) {
           />
 
           {selectedFile ? (
-            <div className="flex flex-col items-center text-center animate-in zoom-in-95 duration-150">
-              <div className="w-11 h-11 rounded-xl bg-cyan-950/80 border border-cyan-800/60 flex items-center justify-center text-cyan-400 mb-2.5 shadow-lg shadow-cyan-500/10">
-                <FileVideo className="w-6 h-6" />
+            <div className="flex flex-col items-center text-center">
+              <div className="w-10 h-10 rounded-md bg-surface-card border border-hairline flex items-center justify-center text-primary mb-2">
+                <FileVideo className="w-5 h-5" />
               </div>
-              <span className="text-sm font-semibold text-white truncate max-w-[220px]">
+              <span className="text-[13px] font-medium text-ink truncate max-w-[220px]">
                 {selectedFile.name}
               </span>
-              <span className="text-xs font-mono text-cyan-400 mt-1">
+              <span className="text-[11px] font-mono text-muted mt-1">
                 {formatFileSize(selectedFile.size)}
               </span>
-              <span className="text-[11px] text-slate-500 mt-1.5">Click to choose another file</span>
+              <span className="text-[11px] text-body mt-1">Click to select another file</span>
             </div>
           ) : (
             <div className="flex flex-col items-center text-center py-2">
-              <div className="w-11 h-11 rounded-xl bg-slate-900 border border-slate-800 flex items-center justify-center text-slate-400 mb-2.5 group-hover:text-cyan-400 transition-colors">
-                <UploadCloud className="w-6 h-6" />
+              <div className="w-10 h-10 rounded-md bg-surface-card border border-hairline flex items-center justify-center text-muted mb-2">
+                <UploadCloud className="w-5 h-5 text-body" />
               </div>
-              <span className="text-sm font-medium text-slate-200">
+              <span className="text-[14px] font-medium text-ink">
                 Drag video here or click to browse
               </span>
-              <span className="text-xs text-slate-500 mt-1">MP4, MOV, MKV up to 5GB</span>
+              <span className="text-[12px] text-muted mt-1">MP4, MOV, MKV up to 5GB</span>
             </div>
           )}
         </div>
 
-        {/* Video Title Input (if file selected) */}
+        {/* Video Title Input */}
         {selectedFile && (
-          <div className="mt-3.5 space-y-1 animate-in fade-in">
-            <label className="block text-xs font-medium text-slate-300">Video Title</label>
+          <div className="mt-4 space-y-1">
+            <label className="block text-[12px] font-medium text-ink">Video Title</label>
             <input
               type="text"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder="Give your video a descriptive title..."
-              className="w-full bg-slate-950/90 border border-slate-800 focus:border-cyan-500 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-600 outline-none transition-colors"
+              placeholder="Descriptive video title..."
+              className="w-full bg-surface-card border border-hairline focus:border-ink rounded-md px-3 py-2 text-[13px] text-ink placeholder-muted outline-none transition-colors"
             />
           </div>
         )}
 
         {/* Error message */}
         {errorMessage && (
-          <div className="mt-3 p-3 bg-rose-950/40 border border-rose-800/60 rounded-xl flex items-center gap-2 text-xs text-rose-300 animate-in fade-in">
-            <AlertCircle className="w-4 h-4 shrink-0 text-rose-400" />
+          <div className="mt-3 p-3 bg-semantic-error/10 border border-semantic-error/20 rounded-md flex items-center gap-2 text-[12px] text-semantic-error">
+            <AlertCircle className="w-4 h-4 shrink-0" />
             <span>{errorMessage}</span>
           </div>
         )}
 
-        {/* SaaS Settings: Public Toggle & Priority */}
-        <div className="mt-3.5 space-y-2">
+        {/* Settings: Public Toggle & Priority */}
+        <div className="mt-4 space-y-2">
           {/* Public Feed Toggle */}
           <div
             onClick={() => setIsPublic(!isPublic)}
-            className="flex items-center justify-between bg-slate-950/80 border border-slate-800/80 px-3.5 py-2 rounded-xl text-xs cursor-pointer hover:border-slate-700 transition-colors"
+            className="flex items-center justify-between bg-canvas-soft border border-hairline px-3.5 py-2.5 rounded-md text-[13px] cursor-pointer hover:border-hairline-strong transition-colors"
           >
             <div className="flex items-center gap-2">
               {isPublic ? (
-                <Globe className="w-3.5 h-3.5 text-cyan-400" />
+                <Globe className="w-4 h-4 text-primary" />
               ) : (
-                <Lock className="w-3.5 h-3.5 text-slate-400" />
+                <Lock className="w-4 h-4 text-muted" />
               )}
               <div>
-                <span className="font-medium text-slate-200">
-                  {isPublic ? 'Public Video Showcase' : 'Private Stream'}
+                <span className="font-medium text-ink block leading-tight">
+                  {isPublic ? 'Public Showcase' : 'Private Stream'}
                 </span>
-                <p className="text-[10px] text-slate-500">
-                  {isPublic ? 'Visible on public Explore feed' : 'Only accessible with direct ID'}
-                </p>
+                <span className="text-[11px] text-muted block leading-tight">
+                  {isPublic ? 'Visible on public feed' : 'Restricted to direct ID'}
+                </span>
               </div>
             </div>
             <div
-              className={`w-8 h-4 rounded-full transition-colors relative ${
-                isPublic ? 'bg-cyan-500' : 'bg-slate-800'
+              className={`w-7 h-4 rounded-pill transition-colors relative ${
+                isPublic ? 'bg-primary' : 'bg-hairline-strong'
               }`}
             >
               <div
@@ -253,43 +250,43 @@ export function VideoUploader({ onUploadSuccess }: VideoUploaderProps) {
           </div>
 
           {/* Priority Setting */}
-          <div className="flex items-center justify-between bg-slate-950/80 border border-slate-800/80 px-3.5 py-2 rounded-xl text-xs">
-            <span className="text-slate-400 font-medium">Queue Priority:</span>
+          <div className="flex items-center justify-between bg-canvas-soft border border-hairline px-3.5 py-2.5 rounded-md text-[13px]">
+            <span className="text-body font-medium">Queue Priority:</span>
             <select
               value={priority}
               onChange={(e) => setPriority(Number(e.target.value))}
-              className="bg-slate-900 border border-slate-700/80 text-slate-200 rounded-lg px-2 py-1 text-xs focus:outline-none focus:border-cyan-500 font-medium"
+              className="bg-surface-card border border-hairline text-ink rounded-md px-2 py-1 text-[12px] focus:outline-none focus:border-ink font-mono"
             >
-              <option value={1}>1 - Highest (VIP Clip)</option>
+              <option value={1}>1 - Highest (VIP)</option>
               <option value={3}>3 - High</option>
               <option value={5}>5 - Normal (Default)</option>
               <option value={8}>8 - Low</option>
-              <option value={10}>10 - Batch / Archive</option>
+              <option value={10}>10 - Batch</option>
             </select>
           </div>
         </div>
 
-        {/* Creator Identity attribution */}
-        <div className="mt-3 px-1 text-[11px] text-slate-500 flex items-center justify-between">
+        {/* Attribution */}
+        <div className="mt-3 px-1 text-[11px] font-mono text-muted flex items-center justify-between">
           <span>Attribution:</span>
-          <span className="text-cyan-400 font-medium">
-            {user ? `${user.name} (${user.email})` : 'Anonymous Creator (Sign in to link)'}
+          <span className="text-body">
+            {user ? `${user.name}` : 'Anonymous Creator'}
           </span>
         </div>
 
         {/* Upload progress */}
         {uploading && (
-          <div className="mt-3.5 space-y-1.5 animate-in fade-in">
-            <div className="flex justify-between text-xs text-slate-400">
+          <div className="mt-4 space-y-1.5">
+            <div className="flex justify-between text-[12px] text-body">
               <span className="flex items-center gap-1.5">
-                <Loader2 className="w-3.5 h-3.5 animate-spin text-cyan-400" />
+                <Loader2 className="w-3.5 h-3.5 animate-spin text-primary" />
                 Streaming to MinIO...
               </span>
-              <span className="font-mono text-cyan-400 font-bold">{uploadProgress}%</span>
+              <span className="font-mono text-ink font-semibold">{uploadProgress}%</span>
             </div>
-            <div className="w-full bg-slate-900 h-2 rounded-full overflow-hidden border border-slate-800">
+            <div className="w-full bg-hairline-soft h-1.5 rounded-pill overflow-hidden">
               <div
-                className="bg-gradient-to-r from-cyan-500 to-blue-500 h-full transition-all duration-150 rounded-full"
+                className="bg-primary h-full transition-all duration-150 rounded-pill"
                 style={{ width: `${uploadProgress}%` }}
               />
             </div>
@@ -300,7 +297,7 @@ export function VideoUploader({ onUploadSuccess }: VideoUploaderProps) {
       <button
         onClick={handleUpload}
         disabled={!selectedFile || uploading}
-        className="w-full mt-5 py-3 px-4 bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 disabled:opacity-40 disabled:pointer-events-none text-white rounded-xl font-semibold text-sm transition-all flex items-center justify-center gap-2 shadow-lg shadow-cyan-500/20 active:scale-[0.99]"
+        className="w-full mt-6 py-2.5 px-4 bg-primary hover:bg-primary-hover active:bg-primary-active disabled:opacity-40 disabled:pointer-events-none text-white rounded-md font-medium text-[14px] transition-colors flex items-center justify-center gap-2"
       >
         {uploading ? (
           <>
@@ -309,8 +306,8 @@ export function VideoUploader({ onUploadSuccess }: VideoUploaderProps) {
           </>
         ) : (
           <>
-            <Zap className="w-4 h-4 fill-current text-cyan-200" />
-            Start Processing Pipeline
+            <span>Start Processing Pipeline</span>
+            <ArrowRight className="w-4 h-4" />
           </>
         )}
       </button>

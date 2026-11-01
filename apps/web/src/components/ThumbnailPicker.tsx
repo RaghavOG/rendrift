@@ -75,33 +75,31 @@ export function ThumbnailPicker({ jobId, onSelectThumbnail }: ThumbnailPickerPro
   };
 
   return (
-    <div className="bg-slate-900/60 border border-slate-800/80 hover:border-slate-700/80 transition-all rounded-2xl p-6 shadow-xl backdrop-blur-sm">
-      <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+    <div className="bg-surface-card border border-hairline rounded-lg p-6">
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
         <div>
-          <h2 className="text-base font-semibold text-white flex items-center gap-2.5">
-            <div className="p-1.5 rounded-lg bg-cyan-950/80 border border-cyan-800/60 text-cyan-400">
-              <ImageIcon className="w-4 h-4" />
-            </div>
-            AI Auto-Thumbnail Gallery
+          <h2 className="text-[18px] font-semibold text-ink flex items-center gap-2">
+            <ImageIcon className="w-4 h-4 text-primary" />
+            AI Smart Thumbnail Gallery
           </h2>
-          <p className="text-slate-400 text-xs mt-1">
-            OpenCV Laplacian variance & FFmpeg keyframe capture. No external API key required.
+          <p className="text-body text-[13px] mt-0.5">
+            OpenCV Laplacian variance & FFmpeg keyframe capture. Zero external API key required.
           </p>
         </div>
 
         <div className="flex items-center gap-2">
           {/* Smart Fallback Indicator Pill */}
-          <span className="inline-flex items-center gap-1.5 text-[10px] font-mono text-teal-400 bg-teal-950/80 border border-teal-800/80 px-2.5 py-1 rounded-full shadow-sm">
-            <ShieldCheck className="w-3 h-3 text-teal-400" />
-            {apiKey ? 'AI API Active' : 'Heuristic Fallback Active'}
+          <span className="inline-flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-caption text-ink bg-timeline-grep/30 border border-timeline-grep px-2.5 py-1 rounded-pill">
+            <ShieldCheck className="w-3.5 h-3.5 text-semantic-success" />
+            {apiKey ? 'API Active' : 'Heuristic Active'}
           </span>
 
           <button
             onClick={() => setShowAiSettings(!showAiSettings)}
-            className="p-1.5 rounded-lg bg-slate-800/80 hover:bg-slate-700 border border-slate-700 text-slate-300 hover:text-white transition-all text-xs flex items-center gap-1"
+            className="p-1.5 rounded-md bg-canvas-soft hover:bg-hairline-soft border border-hairline text-ink transition-colors text-[12px] flex items-center gap-1 font-mono"
             title="Configure AI Vision Key"
           >
-            <Key className="w-3.5 h-3.5 text-cyan-400" />
+            <Key className="w-3.5 h-3.5 text-primary" />
             <span className="hidden sm:inline">AI Key</span>
           </button>
         </div>
@@ -109,13 +107,13 @@ export function ThumbnailPicker({ jobId, onSelectThumbnail }: ThumbnailPickerPro
 
       {/* Expandable Optional AI Key Panel */}
       {showAiSettings && (
-        <div className="mb-4 p-4 rounded-xl bg-slate-950/90 border border-cyan-800/40 space-y-3 animate-in fade-in duration-200">
-          <div className="flex items-start gap-2.5 text-xs text-slate-300">
-            <Info className="w-4 h-4 text-cyan-400 shrink-0 mt-0.5" />
+        <div className="mb-5 p-4 rounded-md bg-canvas-soft border border-hairline space-y-3">
+          <div className="flex items-start gap-2 text-[12px] text-body">
+            <Info className="w-4 h-4 text-primary shrink-0 mt-0.5" />
             <div>
-              <p className="font-semibold text-white">AI Vision Key (Optional Fallback)</p>
-              <p className="text-slate-400 text-[11px] mt-0.5">
-                Rendrift automatically extracts and scores sharp keyframes using local OpenCV & FFmpeg without any API key. If you provide a Google Gemini or OpenAI Vision key, semantic visual ranking and auto-captioning will be unlocked.
+              <p className="font-semibold text-ink">AI Vision Key (Optional Fallback)</p>
+              <p className="text-body text-[12px] mt-0.5">
+                Rendrift automatically extracts and scores keyframes using local OpenCV & FFmpeg. If you provide a Google Gemini or OpenAI Vision key, semantic visual ranking and auto-captioning will be unlocked.
               </p>
             </div>
           </div>
@@ -126,13 +124,13 @@ export function ThumbnailPicker({ jobId, onSelectThumbnail }: ThumbnailPickerPro
               placeholder="Enter Gemini or OpenAI API Key (optional)..."
               value={apiKey}
               onChange={(e) => setApiKey(e.target.value)}
-              className="flex-1 bg-slate-900 border border-slate-800 rounded-lg px-3 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-cyan-500 font-mono"
+              className="flex-1 bg-surface-card border border-hairline rounded-md px-3 py-1.5 text-[12px] text-ink focus:outline-none focus:border-ink font-mono"
             />
             <button
               type="submit"
-              className="px-3 py-1.5 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white font-medium text-xs transition-colors"
+              className="px-3.5 py-1.5 rounded-md bg-primary hover:bg-primary-hover text-white font-medium text-[12px] transition-colors"
             >
-              {keySaved ? 'Saved!' : 'Save Key'}
+              {keySaved ? 'Saved' : 'Save Key'}
             </button>
           </form>
         </div>
@@ -147,50 +145,49 @@ export function ThumbnailPicker({ jobId, onSelectThumbnail }: ThumbnailPickerPro
             <div
               key={cand.id}
               onClick={() => handleSelect(cand)}
-              className={`relative rounded-xl overflow-hidden border cursor-pointer transition-all bg-slate-950/90 group ${
+              className={`relative rounded-md overflow-hidden border cursor-pointer transition-colors bg-canvas-soft group ${
                 isSelected
-                  ? 'border-cyan-500 ring-2 ring-cyan-500/40 shadow-lg shadow-cyan-500/10'
-                  : 'border-slate-800/80 hover:border-slate-600'
+                  ? 'border-ink ring-1 ring-ink'
+                  : 'border-hairline hover:border-hairline-strong'
               }`}
             >
-              <div className="aspect-video bg-slate-900/80 flex items-center justify-center relative overflow-hidden">
+              <div className="aspect-video bg-canvas-soft flex items-center justify-center relative overflow-hidden">
                 <img
                   src={cand.url}
                   alt={`Thumbnail at ${cand.timestampSec}s`}
                   onError={(e) => {
-                    // Fallback to best thumbnail if specific candidate index not present
                     if (!e.currentTarget.src.includes('best.jpg')) {
                       e.currentTarget.src = `${minioUrl}/${bucket}/media/${jobId}/thumb/best.jpg`;
                     }
                   }}
-                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                  className="w-full h-full object-cover group-hover:scale-[1.02] transition-transform duration-300"
                 />
 
                 {/* Score badge overlay */}
-                <div className="absolute top-1.5 right-1.5 flex items-center gap-1 bg-slate-950/85 backdrop-blur-sm border border-slate-800 px-1.5 py-0.5 rounded text-[10px] font-mono text-slate-300">
+                <div className="absolute top-1.5 right-1.5 flex items-center gap-1 bg-ink/80 text-canvas px-1.5 py-0.5 rounded-xs text-[10px] font-mono">
                   <span>Score:</span>
-                  <span className="text-cyan-400 font-bold">{cand.score}</span>
+                  <span className="font-semibold">{cand.score}</span>
                 </div>
 
                 {/* Optimal Pick Pill */}
                 {cand.isBest && (
-                  <div className="absolute bottom-1.5 left-1.5 flex items-center gap-1 bg-amber-500/90 text-slate-950 px-1.5 py-0.5 rounded text-[10px] font-bold">
+                  <div className="absolute bottom-1.5 left-1.5 flex items-center gap-1 bg-timeline-done text-white px-2 py-0.5 rounded-pill text-[10px] font-semibold uppercase tracking-caption">
                     <Sparkles className="w-2.5 h-2.5" />
-                    AI PICK
+                    AI Pick
                   </div>
                 )}
 
                 {/* Selection Check Circle */}
                 {isSelected && (
-                  <div className="absolute top-1.5 left-1.5 w-5 h-5 rounded-full bg-cyan-500 flex items-center justify-center shadow-md">
-                    <Check className="w-3 h-3 text-slate-950 stroke-[3]" />
+                  <div className="absolute top-1.5 left-1.5 w-4 h-4 rounded-full bg-primary flex items-center justify-center">
+                    <Check className="w-2.5 h-2.5 text-white stroke-[3]" />
                   </div>
                 )}
               </div>
 
-              <div className="p-2 flex items-center justify-between text-[11px] bg-slate-950/90 border-t border-slate-800/60">
-                <span className="text-slate-300 font-medium">{cand.label}</span>
-                <span className="text-slate-500 font-mono text-[10px]">{cand.timestampSec}s</span>
+              <div className="p-2 flex items-center justify-between text-[11px] bg-surface-card border-t border-hairline">
+                <span className="text-ink font-medium">{cand.label}</span>
+                <span className="text-muted font-mono text-[10px]">{cand.timestampSec}s</span>
               </div>
             </div>
           );

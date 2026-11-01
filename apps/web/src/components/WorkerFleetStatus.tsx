@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { Server, Activity, Cpu, Image as ImageIcon, Layers, RefreshCw, CheckCircle2 } from 'lucide-react';
+import { Server, Activity, Cpu, Image as ImageIcon, Layers, RefreshCw } from 'lucide-react';
 
 interface WorkerNode {
   id: string;
@@ -68,66 +68,64 @@ export function WorkerFleetStatus() {
   const getWorkerIcon = (type: string) => {
     switch (type) {
       case 'thumbnail':
-        return <ImageIcon className="w-4 h-4 text-purple-400" />;
+        return <ImageIcon className="w-4 h-4 text-timeline-grep" />;
       case 'packager':
-        return <Layers className="w-4 h-4 text-amber-400" />;
+        return <Layers className="w-4 h-4 text-timeline-done" />;
       case 'planner':
-        return <Activity className="w-4 h-4 text-blue-400" />;
+        return <Activity className="w-4 h-4 text-timeline-read" />;
       default:
-        return <Cpu className="w-4 h-4 text-cyan-400" />;
+        return <Cpu className="w-4 h-4 text-primary" />;
     }
   };
 
   return (
-    <div className="bg-slate-900/60 border border-slate-800/80 hover:border-slate-700/80 transition-all rounded-2xl p-6 shadow-xl backdrop-blur-sm">
+    <div className="bg-surface-card border border-hairline rounded-lg p-6">
       <div className="flex items-center justify-between mb-5">
         <div>
-          <h2 className="text-base font-semibold text-white flex items-center gap-2.5">
-            <div className="p-1.5 rounded-lg bg-cyan-950/80 border border-cyan-800/60 text-cyan-400">
-              <Server className="w-4 h-4" />
-            </div>
+          <h2 className="text-[18px] font-semibold text-ink flex items-center gap-2">
+            <Server className="w-4 h-4 text-primary" />
             Worker Fleet Health & Heartbeats
           </h2>
-          <p className="text-slate-400 text-xs mt-1">
-            Active distributed worker nodes signaling state via Redis (<code className="text-cyan-400 font-mono">EX 30s</code> TTL).
+          <p className="text-body text-[13px] mt-0.5">
+            Active distributed worker nodes signaling state via Redis (<code className="text-ink font-mono bg-canvas-soft px-1 py-0.5 rounded-xs border border-hairline">EX 30s</code> TTL).
           </p>
         </div>
 
         <button
           onClick={fetchWorkers}
-          className="p-2 rounded-xl bg-slate-800/80 hover:bg-slate-700 border border-slate-700 text-slate-300 hover:text-white transition-all shadow-sm"
+          className="p-1.5 rounded-md bg-canvas-soft hover:bg-hairline-soft border border-hairline text-ink transition-colors"
           title="Refresh Fleet Status"
         >
-          <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin text-cyan-400' : ''}`} />
+          <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin text-primary' : ''}`} />
         </button>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         {workers.map((w) => (
           <div
             key={w.id}
-            className="p-3.5 bg-slate-950/80 border border-slate-800/90 hover:border-cyan-500/30 rounded-xl flex items-center justify-between transition-all group"
+            className="p-3 bg-canvas-soft border border-hairline rounded-md flex items-center justify-between transition-colors hover:border-hairline-strong"
           >
             <div className="flex items-center gap-3 min-w-0">
-              <div className="p-2 rounded-lg bg-slate-900 border border-slate-800 text-slate-300 group-hover:border-slate-700 transition-colors shrink-0">
+              <div className="p-2 rounded-md bg-surface-card border border-hairline text-ink shrink-0">
                 {getWorkerIcon(w.type)}
               </div>
               <div className="min-w-0">
-                <div className="text-xs font-mono font-medium text-slate-200 truncate">
+                <div className="text-[13px] font-mono font-medium text-ink truncate">
                   {w.id}
                 </div>
-                <div className="text-[11px] text-slate-500 capitalize flex items-center gap-1.5 mt-0.5">
+                <div className="text-[11px] text-body capitalize flex items-center gap-1.5 mt-0.5">
                   <span>{w.type} worker</span>
                   <span>·</span>
-                  <span className="text-slate-400 font-mono text-[10px]">{w.lastHeartbeat}</span>
+                  <span className="text-muted font-mono text-[10px]">{w.lastHeartbeat}</span>
                 </div>
               </div>
             </div>
 
             <div className="shrink-0 ml-2">
-              <span className="inline-flex items-center gap-1.5 text-[10px] font-mono text-emerald-400 bg-emerald-950/80 border border-emerald-800/80 px-2 py-0.5 rounded-full shadow-sm">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                ONLINE
+              <span className="inline-flex items-center gap-1 text-[10px] font-mono uppercase tracking-caption text-semantic-success bg-semantic-success/10 border border-semantic-success/20 px-2 py-0.5 rounded-pill">
+                <span className="w-1.5 h-1.5 rounded-full bg-semantic-success" />
+                Online
               </span>
             </div>
           </div>

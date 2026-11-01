@@ -5,8 +5,8 @@ import { History, RefreshCw, ExternalLink, Clock, CheckCircle2, AlertTriangle, P
 import { JobDetail, JobStatus } from '../types';
 
 interface JobHistoryProps {
-  currentJobId: string | null;
-  onSelectJob: (jobId: string, filename?: string) => void;
+  currentJobId?: string | null;
+  onSelectJob?: (jobId: string, filename?: string) => void;
 }
 
 export function JobHistory({ currentJobId, onSelectJob }: JobHistoryProps) {
@@ -45,30 +45,30 @@ export function JobHistory({ currentJobId, onSelectJob }: JobHistoryProps) {
     switch (status) {
       case 'completed':
         return (
-          <span className="inline-flex items-center gap-1.5 text-[11px] font-mono text-emerald-400 bg-emerald-950/80 border border-emerald-800/80 px-2.5 py-0.5 rounded-full">
-            <CheckCircle2 className="w-3 h-3" />
-            COMPLETED
+          <span className="inline-flex items-center gap-1 text-[11px] font-mono uppercase tracking-caption text-ink bg-timeline-grep/30 border border-timeline-grep px-2 py-0.5 rounded-pill">
+            <CheckCircle2 className="w-3 h-3 text-semantic-success" />
+            Done
           </span>
         );
       case 'processing':
         return (
-          <span className="inline-flex items-center gap-1.5 text-[11px] font-mono text-cyan-400 bg-cyan-950/80 border border-cyan-800/80 px-2.5 py-0.5 rounded-full animate-pulse">
-            <PlayCircle className="w-3 h-3" />
-            PROCESSING
+          <span className="inline-flex items-center gap-1 text-[11px] font-mono uppercase tracking-caption text-ink bg-timeline-thinking/40 border border-timeline-thinking px-2 py-0.5 rounded-pill animate-pulse">
+            <PlayCircle className="w-3 h-3 text-primary" />
+            Active
           </span>
         );
       case 'failed':
         return (
-          <span className="inline-flex items-center gap-1.5 text-[11px] font-mono text-rose-400 bg-rose-950/80 border border-rose-800/80 px-2.5 py-0.5 rounded-full">
+          <span className="inline-flex items-center gap-1 text-[11px] font-mono uppercase tracking-caption text-semantic-error bg-semantic-error/10 border border-semantic-error/20 px-2 py-0.5 rounded-pill">
             <AlertTriangle className="w-3 h-3" />
-            FAILED
+            Failed
           </span>
         );
       default:
         return (
-          <span className="inline-flex items-center gap-1.5 text-[11px] font-mono text-slate-400 bg-slate-900 border border-slate-800 px-2.5 py-0.5 rounded-full">
+          <span className="inline-flex items-center gap-1 text-[11px] font-mono uppercase tracking-caption text-muted bg-canvas-soft border border-hairline px-2 py-0.5 rounded-pill">
             <Clock className="w-3 h-3" />
-            PENDING
+            Queued
           </span>
         );
     }
@@ -95,35 +95,33 @@ export function JobHistory({ currentJobId, onSelectJob }: JobHistoryProps) {
   };
 
   return (
-    <div className="bg-slate-900/60 border border-slate-800/80 hover:border-slate-700/80 transition-all rounded-2xl p-6 shadow-xl backdrop-blur-sm">
+    <div className="bg-surface-card border border-hairline rounded-lg p-6">
       <div className="flex items-center justify-between mb-5">
         <div>
-          <h2 className="text-base font-semibold text-white flex items-center gap-2.5">
-            <div className="p-1.5 rounded-lg bg-cyan-950/80 border border-cyan-800/60 text-cyan-400">
-              <History className="w-4 h-4" />
-            </div>
+          <h2 className="text-[16px] font-semibold text-ink flex items-center gap-2">
+            <History className="w-4 h-4 text-primary" />
             Job Audit Trail
           </h2>
-          <p className="text-slate-400 text-xs mt-1">
+          <p className="text-body text-[13px] mt-0.5">
             PostgreSQL immutable audit trail with real-time derived DAG completion state.
           </p>
         </div>
 
         <button
           onClick={fetchJobs}
-          className="p-2 rounded-xl bg-slate-800/80 hover:bg-slate-700 border border-slate-700 text-slate-300 hover:text-white transition-all shadow-sm"
+          className="p-1.5 rounded-md bg-canvas-soft hover:bg-hairline-soft border border-hairline text-ink transition-colors"
           title="Refresh Audit Trail"
         >
-          <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin text-cyan-400' : ''}`} />
+          <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin text-primary' : ''}`} />
         </button>
       </div>
 
       {jobs.length === 0 ? (
-        <div className="p-8 border border-dashed border-slate-800 rounded-xl text-center text-xs text-slate-500 font-mono">
+        <div className="p-8 border border-dashed border-hairline-strong rounded-md text-center text-[12px] text-muted font-mono">
           No previous processing jobs recorded yet.
         </div>
       ) : (
-        <div className="space-y-2.5 max-h-[300px] overflow-y-auto pr-1">
+        <div className="space-y-2 max-h-[300px] overflow-y-auto pr-1">
           {jobs.map((job) => {
             const isSelected = currentJobId === job.id;
             const filename = cleanFilename(job.sourceKey);
@@ -131,35 +129,39 @@ export function JobHistory({ currentJobId, onSelectJob }: JobHistoryProps) {
             return (
               <div
                 key={job.id}
-                onClick={() => onSelectJob(job.id, filename)}
-                className={`p-3.5 rounded-xl border transition-all cursor-pointer flex items-center justify-between gap-4 ${
+                onClick={() => {
+                  if (onSelectJob) {
+                    onSelectJob(job.id, filename);
+                  }
+                }}
+                className={`p-3 rounded-md border transition-colors cursor-pointer flex items-center justify-between gap-4 ${
                   isSelected
-                    ? 'bg-cyan-950/30 border-cyan-500/50 shadow-md shadow-cyan-500/5 ring-1 ring-cyan-500/30'
-                    : 'bg-slate-950/70 border-slate-800/80 hover:border-slate-700 hover:bg-slate-900/40'
+                    ? 'bg-canvas-soft border-ink'
+                    : 'bg-surface-card border-hairline hover:border-hairline-strong'
                 }`}
               >
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2">
-                    <span className="text-xs font-medium text-slate-200 truncate max-w-[200px]" title={filename}>
+                    <span className="text-[13px] font-medium text-ink truncate max-w-[200px]" title={filename}>
                       {filename}
                     </span>
                     {isSelected && (
-                      <span className="text-[10px] bg-cyan-500/20 text-cyan-300 border border-cyan-500/30 px-1.5 py-0.2 rounded font-mono">
-                        Active
+                      <span className="text-[10px] bg-ink text-canvas px-1.5 py-0.2 rounded-xs font-mono uppercase">
+                        Selected
                       </span>
                     )}
                   </div>
-                  <div className="flex items-center gap-2 mt-1 text-[11px] text-slate-500 font-mono">
+                  <div className="flex items-center gap-2 mt-1 text-[11px] text-muted font-mono">
                     <button
                       onClick={(e) => copyJobId(e, job.id)}
-                      className="hover:text-slate-300 flex items-center gap-1 transition-colors"
+                      className="hover:text-ink flex items-center gap-1 transition-colors"
                       title="Copy Job ID"
                     >
                       <span>{job.id.slice(0, 8)}...{job.id.slice(-4)}</span>
                       {copiedId === job.id ? (
-                        <Check className="w-2.5 h-2.5 text-emerald-400" />
+                        <Check className="w-2.5 h-2.5 text-semantic-success" />
                       ) : (
-                        <Copy className="w-2.5 h-2.5 text-slate-500" />
+                        <Copy className="w-2.5 h-2.5 text-muted" />
                       )}
                     </button>
                     <span>·</span>
@@ -169,7 +171,7 @@ export function JobHistory({ currentJobId, onSelectJob }: JobHistoryProps) {
 
                 <div className="flex items-center gap-3 shrink-0">
                   {getStatusBadge(job.status)}
-                  <ExternalLink className="w-3.5 h-3.5 text-slate-500 group-hover:text-slate-300" />
+                  <ExternalLink className="w-3.5 h-3.5 text-muted hover:text-ink" />
                 </div>
               </div>
             );

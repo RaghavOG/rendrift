@@ -1,7 +1,8 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-  output: "standalone",
+  output: process.env.NEXT_STANDALONE ? "standalone" : undefined,
   reactStrictMode: true,
 };
 
 module.exports = nextConfig;
+
