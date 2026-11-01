@@ -16,6 +16,7 @@ This document records all architectural, technical, and implementation decisions
 - [ADR-008: Zero-Shared-Runtime Loose Coupling & Independent Scalability](#adr-008-zero-shared-runtime-loose-coupling--independent-scalability)
 - [ADR-009: Worker Crash Recovery via Redis Heartbeat TTL & DLQ Exponential Backoff](#adr-009-worker-crash-recovery-via-redis-heartbeat-ttl--dlq-exponential-backoff)
 - [ADR-010: Complete Fleet Telemetry & Manual Task Recovery Over REST API](#adr-010-complete-fleet-telemetry--manual-task-recovery-over-rest-api)
+- [ADR-011: Interactive Video Replay Controls & Pipeline Simulation Harness](#adr-011-interactive-video-replay-controls--pipeline-simulation-harness)
 
 ---
 
@@ -131,3 +132,15 @@ This document records all architectural, technical, and implementation decisions
   2. Provide `POST /api/v1/jobs/{jobId}/retry` executing atomic reset of failed tasks in PostgreSQL and re-emitting priority messages to Kafka topic `media.tasks.queued`.
 - **Why / Rationale:** Delivers comprehensive operational observability and control via standard decoupled REST endpoints, keeping the web dashboard completely stateless and loosely coupled.
 - **Trade-offs:** Requires the API Gateway to maintain a lightweight Redis client for key scanning in addition to PostgreSQL and Kafka.
+
+---
+
+### ADR-011: Interactive Video Replay Controls & Pipeline Simulation Harness
+- **Date:** 2026-11-01
+- **Status:** Accepted
+- **Context:** Viewers evaluating processed media need complete control over video playback, including seeking, scrubbing, repeating, and restarting completed streams. In addition, developers need an executable test harness to simulate the entire DAG without waiting for physical video uploads.
+- **Decision:**
+  1. Enhance `HLSPlayer` with an interactive scrubber timeline, ±10s skips, dedicated `RotateCcw` restart button, loop toggle, and an end-of-stream replay overlay.
+  2. Implement `cmd/simulator` to model the full video processing DAG lifecycle with parallel progress ticks, barrier synchronization, and derived job state completion.
+- **Why / Rationale:** Provides full playback fidelity for end users and an instant local verification harness for engineers testing the distributed event loop.
+- **Trade-offs:** Adds slight client-side state overhead in the video player component for tracking playback progress and duration.
