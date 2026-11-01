@@ -32,7 +32,8 @@ CREATE TABLE IF NOT EXISTS tasks (
     attempts     INT DEFAULT 0,
     error        TEXT,
     started_at   TIMESTAMPTZ,
-    completed_at TIMESTAMPTZ
+    completed_at TIMESTAMPTZ,
+    created_at   TIMESTAMPTZ DEFAULT now()
 );
 
 -- Indexes for performance

@@ -11,6 +11,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/aws"
 	awsconfig "github.com/aws/aws-sdk-go-v2/config"
 	"github.com/aws/aws-sdk-go-v2/credentials"
+	"github.com/aws/aws-sdk-go-v2/feature/s3/manager"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 	s3types "github.com/aws/aws-sdk-go-v2/service/s3/types"
 	"github.com/raghav/rendrift/apps/api/internal/config"
@@ -32,7 +33,8 @@ type StorageClient interface {
 }
 
 type s3Storage struct {
-	client *s3.Client
+	client   *s3.Client
+	uploader *manager.Uploader
 }
 
 // NewS3Storage initializes an S3 client configured for local MinIO or AWS S3.
@@ -71,7 +73,15 @@ func NewS3Storage(ctx context.Context, cfg *config.Config) (StorageClient, error
 		o.UsePathStyle = true // Required for MinIO
 	})
 
-	storage := &s3Storage{client: client}
+	uploader := manager.NewUploader(client, func(u *manager.Uploader) {
+		u.PartSize = 10 * 1024 * 1024 // 10MB chunk streaming buffer
+		u.Concurrency = 2
+	})
+
+	storage := &s3Storage{
+		client:   client,
+		uploader: uploader,
+	}
 
 	// Auto-provision bucket if connected
 	if err := storage.EnsureBucketExists(ctx, cfg.MinioBucket); err != nil {
@@ -87,7 +97,7 @@ func (s *s3Storage) StreamUpload(ctx context.Context, bucket, key string, body i
 		contentType = "application/octet-stream"
 	}
 
-	_, err := s.client.PutObject(ctx, &s3.PutObjectInput{
+	_, err := s.uploader.Upload(ctx, &s3.PutObjectInput{
 		Bucket:      aws.String(bucket),
 		Key:         aws.String(key),
 		Body:        body,

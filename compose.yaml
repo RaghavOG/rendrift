@@ -47,7 +47,7 @@ services:
       - minio_data:/data
 
   minio-init:
-    image: cgr.dev/chainguard/minio-client:latest
+    image: cgr.dev/chainguard/minio-client:latest-dev
     container_name: rendrift-minio-init
     depends_on:
       - minio

@@ -28,7 +28,7 @@ type Job struct {
 	WorkspaceID  string     `json:"workspaceId" db:"workspace_id"`
 	Status       string     `json:"status" db:"status"`
 	SourceKey    string     `json:"sourceKey" db:"source_key"`
-	OutputPrefix string     `json:"outputPrefix,omitempty" db:"output_prefix"`
+	OutputPrefix *string    `json:"outputPrefix,omitempty" db:"output_prefix"`
 	DurationS    *float64   `json:"durationS,omitempty" db:"duration_s"`
 	SourceCodec  *string    `json:"sourceCodec,omitempty" db:"source_codec"`
 	SourceRes    *string    `json:"sourceRes,omitempty" db:"source_res"`

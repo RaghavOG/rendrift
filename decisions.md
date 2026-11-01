@@ -17,6 +17,7 @@ This document records all architectural, technical, and implementation decisions
 - [ADR-009: Worker Crash Recovery via Redis Heartbeat TTL & DLQ Exponential Backoff](#adr-009-worker-crash-recovery-via-redis-heartbeat-ttl--dlq-exponential-backoff)
 - [ADR-010: Complete Fleet Telemetry & Manual Task Recovery Over REST API](#adr-010-complete-fleet-telemetry--manual-task-recovery-over-rest-api)
 - [ADR-011: Interactive Video Replay Controls & Pipeline Simulation Harness](#adr-011-interactive-video-replay-controls--pipeline-simulation-harness)
+- [ADR-012: S3 Transfer Manager for Chunked Unseekable Streams & Schema Nullability Fixes](#adr-012-s3-transfer-manager-for-chunked-unseekable-streams--schema-nullability-fixes)
 
 ---
 
@@ -144,3 +145,15 @@ This document records all architectural, technical, and implementation decisions
   2. Implement `cmd/simulator` to model the full video processing DAG lifecycle with parallel progress ticks, barrier synchronization, and derived job state completion.
 - **Why / Rationale:** Provides full playback fidelity for end users and an instant local verification harness for engineers testing the distributed event loop.
 - **Trade-offs:** Adds slight client-side state overhead in the video player component for tracking playback progress and duration.
+
+---
+
+### ADR-012: S3 Transfer Manager for Chunked Unseekable Streams & Schema Nullability Fixes
+- **Date:** 2026-11-01
+- **Status:** Accepted
+- **Context:** Streaming multipart uploads without RAM buffering creates unseekable `io.Reader` streams. Under AWS SDK v2, standard `PutObject` attempts to compute SHA-256 header checksums which fails on unseekable streams over non-TLS connections. In addition, PostgreSQL queries scanning `NULL` database values into non-pointer Go types threw runtime scan errors.
+- **Decision:**
+  1. Adopt `github.com/aws/aws-sdk-go-v2/feature/s3/manager` (`manager.Uploader`) with a 10MB chunking buffer and concurrency limit of 2 for zero-memory multipart uploads.
+  2. Transition `OutputPrefix` in `models.Job` to `*string` and add `created_at TIMESTAMPTZ DEFAULT now()` to the `tasks` table.
+- **Why / Rationale:** Guarantees zero-buffer streaming I/O directly into MinIO while ensuring robust PostgreSQL row scanning across optional and nullable columns.
+- **Trade-offs:** Introduces `s3/manager` dependency to handle multipart chunk coordination.
