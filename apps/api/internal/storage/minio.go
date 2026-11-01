@@ -17,6 +17,16 @@ import (
 	"github.com/raghav/rendrift/apps/api/internal/config"
 )
 
+// MediaObject encapsulates metadata and stream body for zero-buffer media playback.
+type MediaObject struct {
+	Body          io.ReadCloser
+	ContentLength int64
+	ContentType   string
+	ContentRange  string
+	ETag          string
+	StatusCode    int
+}
+
 // StorageClient defines the interface for object streaming I/O with MinIO / S3.
 type StorageClient interface {
 	// StreamUpload streams directly from an io.Reader to MinIO without buffering in memory.
@@ -24,6 +34,9 @@ type StorageClient interface {
 
 	// StreamDownload returns an io.ReadCloser streaming directly from MinIO.
 	StreamDownload(ctx context.Context, bucket, key string) (io.ReadCloser, error)
+
+	// GetObjectStream fetches an object with optional HTTP Range header support.
+	GetObjectStream(ctx context.Context, bucket, key string, rangeHeader string) (*MediaObject, error)
 
 	// DeleteObject removes an object (used during cleanup on worker crashes).
 	DeleteObject(ctx context.Context, bucket, key string) error
@@ -121,6 +134,53 @@ func (s *s3Storage) StreamDownload(ctx context.Context, bucket, key string) (io.
 	}
 
 	return out.Body, nil
+}
+
+// GetObjectStream fetches an object from S3/MinIO with optional HTTP Range header support.
+func (s *s3Storage) GetObjectStream(ctx context.Context, bucket, key string, rangeHeader string) (*MediaObject, error) {
+	input := &s3.GetObjectInput{
+		Bucket: aws.String(bucket),
+		Key:    aws.String(key),
+	}
+	if rangeHeader != "" {
+		input.Range = aws.String(rangeHeader)
+	}
+
+	out, err := s.client.GetObject(ctx, input)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get object stream %s/%s: %w", bucket, key, err)
+	}
+
+	var cl int64
+	if out.ContentLength != nil {
+		cl = *out.ContentLength
+	}
+	ct := "application/octet-stream"
+	if out.ContentType != nil && *out.ContentType != "" {
+		ct = *out.ContentType
+	}
+	cr := ""
+	if out.ContentRange != nil {
+		cr = *out.ContentRange
+	}
+	etag := ""
+	if out.ETag != nil {
+		etag = *out.ETag
+	}
+
+	status := 200
+	if rangeHeader != "" && cr != "" {
+		status = 206 // Partial Content
+	}
+
+	return &MediaObject{
+		Body:          out.Body,
+		ContentLength: cl,
+		ContentType:   ct,
+		ContentRange:  cr,
+		ETag:          etag,
+		StatusCode:    status,
+	}, nil
 }
 
 // DeleteObject deletes an object key.

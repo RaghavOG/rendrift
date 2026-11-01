@@ -16,6 +16,14 @@ type Repository interface {
 	GetJob(ctx context.Context, id string) (*models.Job, error)
 	GetJobWithTasks(ctx context.Context, id string) (*models.Job, []models.Task, error)
 	ListRecentJobs(ctx context.Context, limit int) ([]models.Job, error)
+	ListPublicVideos(ctx context.Context, limit int) ([]models.PublicVideo, error)
+	GetPublicVideo(ctx context.Context, id string) (*models.PublicVideo, error)
+	IncrementVideoViews(ctx context.Context, id string) error
+
+	CreateUser(ctx context.Context, user *models.User) error
+	GetUserByEmail(ctx context.Context, email string) (*models.User, error)
+	GetUserByID(ctx context.Context, id string) (*models.User, error)
+
 	CreateTask(ctx context.Context, task *models.Task) error
 	UpdateTaskProgress(ctx context.Context, taskID string, pct int) error
 	CompleteTask(ctx context.Context, taskID, outputKey string) error
@@ -66,17 +74,23 @@ func (r *pgRepository) Close() {
 // CreateJob persists a new job record with parameterized queries.
 func (r *pgRepository) CreateJob(ctx context.Context, job *models.Job) error {
 	query := `
-		INSERT INTO jobs (id, workspace_id, status, source_key, priority, created_at)
-		VALUES ($1, $2, $3, $4, $5, $6)
+		INSERT INTO jobs (id, workspace_id, user_id, title, is_public, status, source_key, priority, created_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
 		RETURNING id, created_at;
 	`
 	if job.CreatedAt.IsZero() {
 		job.CreatedAt = time.Now().UTC()
 	}
+	if job.Title == "" {
+		job.Title = "Untitled Video"
+	}
 
 	err := r.pool.QueryRow(ctx, query,
 		job.ID,
 		job.WorkspaceID,
+		job.UserID,
+		job.Title,
+		job.IsPublic,
 		job.Status,
 		job.SourceKey,
 		job.Priority,
@@ -92,14 +106,24 @@ func (r *pgRepository) CreateJob(ctx context.Context, job *models.Job) error {
 // GetJob retrieves a job record by ID.
 func (r *pgRepository) GetJob(ctx context.Context, id string) (*models.Job, error) {
 	query := `
-		SELECT id, workspace_id, status, source_key, output_prefix, duration_s, source_codec, source_res, priority, created_at, completed_at
-		FROM jobs
-		WHERE id = $1;
+		SELECT 
+			j.id, j.workspace_id, j.user_id, j.title, j.is_public, j.views, j.thumbnail_url,
+			j.status, j.source_key, j.output_prefix, j.duration_s, j.source_codec, j.source_res, j.priority, j.created_at, j.completed_at,
+			COALESCE(u.name, 'Alex Rivers') as author_name,
+			COALESCE(u.avatar_url, 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80') as author_avatar
+		FROM jobs j
+		LEFT JOIN users u ON u.id = j.user_id
+		WHERE j.id = $1;
 	`
 	var job models.Job
 	err := r.pool.QueryRow(ctx, query, id).Scan(
 		&job.ID,
 		&job.WorkspaceID,
+		&job.UserID,
+		&job.Title,
+		&job.IsPublic,
+		&job.Views,
+		&job.ThumbnailURL,
 		&job.Status,
 		&job.SourceKey,
 		&job.OutputPrefix,
@@ -109,6 +133,8 @@ func (r *pgRepository) GetJob(ctx context.Context, id string) (*models.Job, erro
 		&job.Priority,
 		&job.CreatedAt,
 		&job.CompletedAt,
+		&job.AuthorName,
+		&job.AuthorAvatar,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get job %s: %w", id, err)
@@ -170,6 +196,11 @@ func (r *pgRepository) ListRecentJobs(ctx context.Context, limit int) ([]models.
 		SELECT 
 			j.id, 
 			j.workspace_id, 
+			j.user_id,
+			COALESCE(j.title, 'Untitled Video') AS title,
+			j.is_public,
+			j.views,
+			j.thumbnail_url,
 			COALESCE(
 				CASE 
 					WHEN COUNT(t.id) > 0 AND BOOL_AND(t.status = 'completed') THEN 'completed'
@@ -186,10 +217,13 @@ func (r *pgRepository) ListRecentJobs(ctx context.Context, limit int) ([]models.
 			j.source_res, 
 			j.priority, 
 			j.created_at, 
-			j.completed_at
+			j.completed_at,
+			COALESCE(u.name, 'Alex Rivers') AS author_name,
+			COALESCE(u.avatar_url, 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80') AS author_avatar
 		FROM jobs j
 		LEFT JOIN tasks t ON t.job_id = j.id
-		GROUP BY j.id
+		LEFT JOIN users u ON u.id = j.user_id
+		GROUP BY j.id, u.name, u.avatar_url
 		ORDER BY j.created_at DESC
 		LIMIT $1;
 	`
@@ -205,6 +239,11 @@ func (r *pgRepository) ListRecentJobs(ctx context.Context, limit int) ([]models.
 		if err := rows.Scan(
 			&j.ID,
 			&j.WorkspaceID,
+			&j.UserID,
+			&j.Title,
+			&j.IsPublic,
+			&j.Views,
+			&j.ThumbnailURL,
 			&j.Status,
 			&j.SourceKey,
 			&j.OutputPrefix,
@@ -214,12 +253,204 @@ func (r *pgRepository) ListRecentJobs(ctx context.Context, limit int) ([]models.
 			&j.Priority,
 			&j.CreatedAt,
 			&j.CompletedAt,
+			&j.AuthorName,
+			&j.AuthorAvatar,
 		); err != nil {
 			return nil, fmt.Errorf("failed to scan job: %w", err)
 		}
 		jobs = append(jobs, j)
 	}
 	return jobs, nil
+}
+
+// ListPublicVideos returns all completed public videos for the SaaS showcase feed.
+func (r *pgRepository) ListPublicVideos(ctx context.Context, limit int) ([]models.PublicVideo, error) {
+	if limit <= 0 {
+		limit = 50
+	}
+	query := `
+		SELECT 
+			j.id, 
+			COALESCE(j.title, 'Untitled Video') AS title,
+			COALESCE(j.duration_s, 0) AS duration_s,
+			COALESCE(j.source_res, '1080p') AS source_res,
+			COALESCE(j.source_codec, 'H.264') AS source_codec,
+			j.views,
+			COALESCE(j.thumbnail_url, '') AS thumbnail_url,
+			j.created_at,
+			COALESCE(u.name, 'Alex Rivers') AS author_name,
+			COALESCE(u.avatar_url, 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80') AS author_avatar
+		FROM jobs j
+		LEFT JOIN users u ON u.id = j.user_id
+		WHERE j.is_public = TRUE
+		ORDER BY j.created_at DESC
+		LIMIT $1;
+	`
+	rows, err := r.pool.Query(ctx, query, limit)
+	if err != nil {
+		return nil, fmt.Errorf("failed to query public videos: %w", err)
+	}
+	defer rows.Close()
+
+	var videos []models.PublicVideo
+	for rows.Next() {
+		var v models.PublicVideo
+		if err := rows.Scan(
+			&v.ID,
+			&v.Title,
+			&v.DurationS,
+			&v.Resolution,
+			&v.Codec,
+			&v.Views,
+			&v.ThumbnailURL,
+			&v.CreatedAt,
+			&v.AuthorName,
+			&v.AuthorAvatar,
+		); err != nil {
+			return nil, fmt.Errorf("failed to scan public video: %w", err)
+		}
+		if v.ThumbnailURL == "" {
+			v.ThumbnailURL = fmt.Sprintf("/api/v1/stream/%s/thumb/best.jpg", v.ID)
+		}
+		v.HLSURL = fmt.Sprintf("/api/v1/stream/%s/master.m3u8", v.ID)
+		v.DirectMP4URL = fmt.Sprintf("/api/v1/stream/%s/1080p/index.mp4", v.ID)
+		videos = append(videos, v)
+	}
+	return videos, nil
+}
+
+// GetPublicVideo retrieves a single public video by job ID.
+func (r *pgRepository) GetPublicVideo(ctx context.Context, id string) (*models.PublicVideo, error) {
+	query := `
+		SELECT 
+			j.id, 
+			COALESCE(j.title, 'Untitled Video') AS title,
+			COALESCE(j.duration_s, 0) AS duration_s,
+			COALESCE(j.source_res, '1080p') AS source_res,
+			COALESCE(j.source_codec, 'H.264') AS source_codec,
+			j.views,
+			COALESCE(j.thumbnail_url, '') AS thumbnail_url,
+			j.created_at,
+			COALESCE(u.name, 'Alex Rivers') AS author_name,
+			COALESCE(u.avatar_url, 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80') AS author_avatar
+		FROM jobs j
+		LEFT JOIN users u ON u.id = j.user_id
+		WHERE j.id = $1;
+	`
+	var v models.PublicVideo
+	err := r.pool.QueryRow(ctx, query, id).Scan(
+		&v.ID,
+		&v.Title,
+		&v.DurationS,
+		&v.Resolution,
+		&v.Codec,
+		&v.Views,
+		&v.ThumbnailURL,
+		&v.CreatedAt,
+		&v.AuthorName,
+		&v.AuthorAvatar,
+	)
+	if err != nil {
+		return nil, fmt.Errorf("public video not found: %w", err)
+	}
+	if v.ThumbnailURL == "" {
+		v.ThumbnailURL = fmt.Sprintf("/api/v1/stream/%s/thumb/best.jpg", v.ID)
+	}
+	v.HLSURL = fmt.Sprintf("/api/v1/stream/%s/master.m3u8", v.ID)
+	v.DirectMP4URL = fmt.Sprintf("/api/v1/stream/%s/1080p/index.mp4", v.ID)
+	return &v, nil
+}
+
+// IncrementVideoViews safely increments the view counter for a video.
+func (r *pgRepository) IncrementVideoViews(ctx context.Context, id string) error {
+	query := `UPDATE jobs SET views = views + 1 WHERE id = $1;`
+	_, err := r.pool.Exec(ctx, query, id)
+	return err
+}
+
+// CreateUser registers a new SaaS user in the database.
+func (r *pgRepository) CreateUser(ctx context.Context, user *models.User) error {
+	query := `
+		INSERT INTO users (id, email, password_hash, name, avatar_url, role, created_at, updated_at)
+		VALUES ($1, LOWER($2), $3, $4, $5, $6, $7, $8)
+		RETURNING id, created_at, updated_at;
+	`
+	now := time.Now().UTC()
+	if user.CreatedAt.IsZero() {
+		user.CreatedAt = now
+	}
+	if user.UpdatedAt.IsZero() {
+		user.UpdatedAt = now
+	}
+	if user.Role == "" {
+		user.Role = "creator"
+	}
+	return r.pool.QueryRow(ctx, query,
+		user.ID,
+		user.Email,
+		user.PasswordHash,
+		user.Name,
+		user.AvatarURL,
+		user.Role,
+		user.CreatedAt,
+		user.UpdatedAt,
+	).Scan(&user.ID, &user.CreatedAt, &user.UpdatedAt)
+}
+
+// GetUserByEmail finds a user by email address.
+func (r *pgRepository) GetUserByEmail(ctx context.Context, email string) (*models.User, error) {
+	query := `
+		SELECT id, email, password_hash, name, avatar_url, role, created_at, updated_at
+		FROM users
+		WHERE email = LOWER($1);
+	`
+	var u models.User
+	var avatarURL *string
+	err := r.pool.QueryRow(ctx, query, email).Scan(
+		&u.ID,
+		&u.Email,
+		&u.PasswordHash,
+		&u.Name,
+		&avatarURL,
+		&u.Role,
+		&u.CreatedAt,
+		&u.UpdatedAt,
+	)
+	if err != nil {
+		return nil, fmt.Errorf("user not found with email %s: %w", email, err)
+	}
+	if avatarURL != nil {
+		u.AvatarURL = *avatarURL
+	}
+	return &u, nil
+}
+
+// GetUserByID finds a user by ID.
+func (r *pgRepository) GetUserByID(ctx context.Context, id string) (*models.User, error) {
+	query := `
+		SELECT id, email, password_hash, name, avatar_url, role, created_at, updated_at
+		FROM users
+		WHERE id = $1;
+	`
+	var u models.User
+	var avatarURL *string
+	err := r.pool.QueryRow(ctx, query, id).Scan(
+		&u.ID,
+		&u.Email,
+		&u.PasswordHash,
+		&u.Name,
+		&avatarURL,
+		&u.Role,
+		&u.CreatedAt,
+		&u.UpdatedAt,
+	)
+	if err != nil {
+		return nil, fmt.Errorf("user not found with id %s: %w", id, err)
+	}
+	if avatarURL != nil {
+		u.AvatarURL = *avatarURL
+	}
+	return &u, nil
 }
 
 // CreateTask inserts a task DAG node.

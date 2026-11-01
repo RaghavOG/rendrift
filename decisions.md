@@ -20,6 +20,7 @@ This document records all architectural, technical, and implementation decisions
 - [ADR-012: S3 Transfer Manager for Chunked Unseekable Streams & Schema Nullability Fixes](#adr-012-s3-transfer-manager-for-chunked-unseekable-streams--schema-nullability-fixes)
 - [ADR-013: Zero-Buffer S3/MinIO HTTP Range Demuxing & SSE Connection Synchronization](#adr-013-zero-buffer-s3minio-http-range-demuxing--sse-connection-synchronization)
 - [ADR-014: Dual-Channel Real-Time State Convergence & Smart Heuristic AI Fallback](#adr-014-dual-channel-real-time-state-convergence--smart-heuristic-ai-fallback)
+- [ADR-015: SaaS Multi-Tenant Authentication & Public Video Showcase Streaming](#adr-015-saas-multi-tenant-authentication--public-video-showcase-streaming)
 
 ---
 
@@ -185,3 +186,17 @@ This document records all architectural, technical, and implementation decisions
   3. Deploy local OpenCV and multi-frame FFmpeg keyframe variance extraction as the primary thumbnail engine, making external cloud AI keys strictly optional.
   4. Redesign dashboard components with responsive 2-column layouts, glowing status badges, and direct MP4 fallback for the HLS player.
 - **Why / Rationale:** Delivers resilient real-time state visualization, eliminates broken card overlapping, and guarantees seamless out-of-the-box operation with zero external cloud dependencies.
+
+---
+
+### ADR-015: SaaS Multi-Tenant Authentication & Public Video Showcase Streaming
+- **Date:** 2026-11-01
+- **Status:** Accepted
+- **Context:** The platform required evolution from an internal pipeline console into a complete SaaS product. This demanded multi-tenant user accounts (sign-up, login, JWT token auth, bcrypt hashing), a public video discovery page showcasing transcoded media, user attribution, and adaptive bitrate streaming delivered directly via zero-buffer API gateways.
+- **Decision:**
+  1. **Authentication Layer:** Implement standard bcrypt password hashing (cost 10) and HMAC-SHA256 JWT tokens with 7-day expiration. Introduce a `users` table linked to `jobs.user_id` with parameterized SQL queries. Provide a 1-click demo login option (`demo@rendrift.io` / `password123`) for frictionless evaluation.
+  2. **Public Video Discovery Feed:** Expose `GET /api/v1/videos` and `GET /api/v1/videos/{jobId}` returning public completed streams with creator identity, duration, views, high-res thumbnail posters, and playback URLs.
+  3. **Zero-Buffer Media Streaming Endpoint:** Add `GET /api/v1/stream/{path...}` in the Go API supporting HTTP Range partial content (`206 Partial Content`), serving `.m3u8` playlists and fragmented `.mp4` chunks directly from MinIO with CORS headers and zero RAM buffering.
+  4. **Multi-Tab SaaS Experience:** Re-architect Next.js frontend into 4 synchronized views: **Explore Showcase** (video discovery grid), **Studio Ingest** (upload form and live DAG execution), **Watch View** (cinema-grade HLS player with multi-bitrate level selector), and **Cluster Fleet** (worker heartbeat health telemetry).
+- **Why / Rationale:** Delivers a complete, polished modern SaaS experience meeting consumer-facing usability standards while maintaining strict compliance with the core zero-buffer streaming and derived-state architectural invariants.
+- **Trade-offs:** Requires maintaining JWT lifecycle and auth state across client sessions.

@@ -20,9 +20,11 @@ interface HLSPlayerProps {
   src: string; // URL to master.m3u8
   poster?: string; // Auto-generated thumbnail URL
   title?: string;
+  authorName?: string;
+  views?: number;
 }
 
-export function HLSPlayer({ src, poster, title }: HLSPlayerProps) {
+export function HLSPlayer({ src, poster, title, authorName, views }: HLSPlayerProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const hlsRef = useRef<Hls | null>(null);
 
@@ -37,9 +39,21 @@ export function HLSPlayer({ src, poster, title }: HLSPlayerProps) {
   const [showQualityMenu, setShowQualityMenu] = useState<boolean>(false);
   const [currentBitrate, setCurrentBitrate] = useState<number>(0);
 
+  const apiBase = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8080';
+  const resolvedSrc = src
+    ? src.startsWith('http')
+      ? src
+      : `${apiBase}${src}`
+    : '';
+  const resolvedPoster = poster
+    ? poster.startsWith('http')
+      ? poster
+      : `${apiBase}${poster}`
+    : undefined;
+
   useEffect(() => {
     const video = videoRef.current;
-    if (!video || !src) return;
+    if (!video || !resolvedSrc) return;
 
     if (Hls.isSupported()) {
       const hls = new Hls({
@@ -48,7 +62,7 @@ export function HLSPlayer({ src, poster, title }: HLSPlayerProps) {
       });
       hlsRef.current = hls;
 
-      hls.loadSource(src);
+      hls.loadSource(resolvedSrc);
       hls.attachMedia(video);
 
       hls.on(Hls.Events.MANIFEST_PARSED, (_, data) => {
@@ -71,7 +85,7 @@ export function HLSPlayer({ src, poster, title }: HLSPlayerProps) {
           console.warn('HLS Fatal Error, switching to direct MP4 stream:', data.details);
           hls.destroy();
           hlsRef.current = null;
-          const directMp4 = src.replace('master.m3u8', '1080p/index.mp4');
+          const directMp4 = resolvedSrc.replace('master.m3u8', '1080p/index.mp4');
           if (video) {
             video.src = directMp4;
           }
@@ -84,9 +98,9 @@ export function HLSPlayer({ src, poster, title }: HLSPlayerProps) {
       };
     } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
       // Native Safari HLS support
-      video.src = src;
+      video.src = resolvedSrc;
     }
-  }, [src]);
+  }, [resolvedSrc]);
 
   const togglePlay = () => {
     if (!videoRef.current) return;
@@ -208,7 +222,7 @@ export function HLSPlayer({ src, poster, title }: HLSPlayerProps) {
       <div className="relative aspect-video bg-black rounded-lg overflow-hidden border border-slate-800 group">
         <video
           ref={videoRef}
-          poster={poster}
+          poster={resolvedPoster}
           className="w-full h-full object-contain cursor-pointer"
           onClick={togglePlay}
           onTimeUpdate={handleTimeUpdate}

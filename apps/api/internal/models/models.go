@@ -22,10 +22,27 @@ const (
 	StatusFailed     = "failed"
 )
 
+// User represents an authenticated SaaS account.
+type User struct {
+	ID           string    `json:"id" db:"id"`
+	Email        string    `json:"email" db:"email"`
+	PasswordHash string    `json:"-" db:"password_hash"`
+	Name         string    `json:"name" db:"name"`
+	AvatarURL    string    `json:"avatarUrl,omitempty" db:"avatar_url"`
+	Role         string    `json:"role" db:"role"`
+	CreatedAt    time.Time `json:"createdAt" db:"created_at"`
+	UpdatedAt    time.Time `json:"updatedAt" db:"updated_at"`
+}
+
 // Job represents a video processing job in PostgreSQL.
 type Job struct {
 	ID           string     `json:"id" db:"id"`
 	WorkspaceID  string     `json:"workspaceId" db:"workspace_id"`
+	UserID       *string    `json:"userId,omitempty" db:"user_id"`
+	Title        string     `json:"title" db:"title"`
+	IsPublic     bool       `json:"isPublic" db:"is_public"`
+	Views        int        `json:"views" db:"views"`
+	ThumbnailURL *string    `json:"thumbnailUrl,omitempty" db:"thumbnail_url"`
 	Status       string     `json:"status" db:"status"`
 	SourceKey    string     `json:"sourceKey" db:"source_key"`
 	OutputPrefix *string    `json:"outputPrefix,omitempty" db:"output_prefix"`
@@ -35,6 +52,24 @@ type Job struct {
 	Priority     int        `json:"priority" db:"priority"`
 	CreatedAt    time.Time  `json:"createdAt" db:"created_at"`
 	CompletedAt  *time.Time `json:"completedAt,omitempty" db:"completed_at"`
+	AuthorName   string     `json:"authorName,omitempty"`
+	AuthorAvatar string     `json:"authorAvatar,omitempty"`
+}
+
+// PublicVideo represents an item in the public showcase feed with full playback URLs.
+type PublicVideo struct {
+	ID           string    `json:"id"`
+	Title        string    `json:"title"`
+	DurationS    float64   `json:"durationS"`
+	Resolution   string    `json:"resolution"`
+	Codec        string    `json:"codec"`
+	Views        int       `json:"views"`
+	ThumbnailURL string    `json:"thumbnailUrl"`
+	HLSURL       string    `json:"hlsUrl"`
+	DirectMP4URL string    `json:"directMp4Url"`
+	CreatedAt    time.Time `json:"createdAt"`
+	AuthorName   string    `json:"authorName"`
+	AuthorAvatar string    `json:"authorAvatar"`
 }
 
 // Task represents an individual execution unit in the DAG.

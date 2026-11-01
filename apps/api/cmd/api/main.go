@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/raghav/rendrift/apps/api/internal/auth"
 	"github.com/raghav/rendrift/apps/api/internal/config"
 	"github.com/raghav/rendrift/apps/api/internal/database"
 	"github.com/raghav/rendrift/apps/api/internal/events"
@@ -80,6 +81,18 @@ func main() {
 
 	// Health check
 	mux.HandleFunc("GET /healthz", srv.handleHealth)
+
+	// Authentication Endpoints
+	mux.HandleFunc("POST /api/v1/auth/register", srv.handleRegister)
+	mux.HandleFunc("POST /api/v1/auth/login", srv.handleLogin)
+	mux.HandleFunc("GET /api/v1/auth/me", srv.handleGetMe)
+
+	// Public Video Showcase Endpoints
+	mux.HandleFunc("GET /api/v1/videos", srv.handleListPublicVideos)
+	mux.HandleFunc("GET /api/v1/videos/{jobId}", srv.handleGetPublicVideo)
+
+	// Zero-Buffer Media Streaming & Range Endpoint
+	mux.HandleFunc("GET /api/v1/stream/{path...}", srv.handleStreamMedia)
 
 	// Media Ingest Endpoint (Multipart Streaming via io.Copy)
 	mux.HandleFunc("POST /api/v1/upload", srv.handleUpload)
@@ -153,6 +166,20 @@ func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {
 
 // handleUpload streams video directly to MinIO using io.Copy (never buffering in RAM).
 func (s *Server) handleUpload(w http.ResponseWriter, r *http.Request) {
+	// Parse optional user authentication
+	var userID *string
+	authHeader := r.Header.Get("Authorization")
+	if strings.HasPrefix(authHeader, "Bearer ") {
+		tokenStr := strings.TrimPrefix(authHeader, "Bearer ")
+		if claims, err := auth.ValidateToken(tokenStr); err == nil {
+			userID = &claims.UserID
+		}
+	} else if tokenParam := r.URL.Query().Get("token"); tokenParam != "" {
+		if claims, err := auth.ValidateToken(tokenParam); err == nil {
+			userID = &claims.UserID
+		}
+	}
+
 	// Parse multipart stream
 	reader, err := r.MultipartReader()
 	if err != nil {
@@ -173,6 +200,12 @@ func (s *Server) handleUpload(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	title := strings.TrimSpace(r.URL.Query().Get("title"))
+	isPublic := true
+	if pubParam := r.URL.Query().Get("isPublic"); pubParam == "false" || pubParam == "0" {
+		isPublic = false
+	}
+
 	var sourceKey string
 	var filename string
 	uploaded := false
@@ -188,13 +221,32 @@ func (s *Server) handleUpload(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
+		if part.FormName() == "title" {
+			if b, err := io.ReadAll(part); err == nil && len(b) > 0 {
+				title = strings.TrimSpace(string(b))
+			}
+			continue
+		}
+		if part.FormName() == "isPublic" {
+			if b, err := io.ReadAll(part); err == nil {
+				val := strings.TrimSpace(string(b))
+				isPublic = val != "false" && val != "0"
+			}
+			continue
+		}
+
 		// Look for the file upload field
 		if part.FormName() == "file" || part.FileName() != "" {
 			filename = part.FileName()
 			cleanName := filepath.Base(filename)
 			sourceKey = fmt.Sprintf("uploads/raw/%s/%s", jobID, cleanName)
 
-			log.Printf("[Ingest] Streaming upload start: Job %s -> MinIO key %s", jobID, sourceKey)
+			if title == "" {
+				ext := filepath.Ext(cleanName)
+				title = strings.TrimSuffix(cleanName, ext)
+			}
+
+			log.Printf("[Ingest] Streaming upload start: Job %s -> MinIO key %s (Title: %s, User: %v)", jobID, sourceKey, title, userID)
 
 			// Invariant Rule #1: Stream directly to MinIO via io.Copy
 			if s.storage != nil {
@@ -215,10 +267,18 @@ func (s *Server) handleUpload(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if title == "" {
+		title = "Untitled Video Stream"
+	}
+
 	// 2. Persist durable job record in Postgres
 	job := &models.Job{
 		ID:          jobID,
 		WorkspaceID: workspaceID,
+		UserID:      userID,
+		Title:       title,
+		IsPublic:    isPublic,
+		Views:       0,
 		Status:      models.StatusPending,
 		SourceKey:   sourceKey,
 		Priority:    priority,
@@ -254,6 +314,8 @@ func (s *Server) handleUpload(w http.ResponseWriter, r *http.Request) {
 	_ = json.NewEncoder(w).Encode(map[string]interface{}{
 		"jobId":       jobID,
 		"workspaceId": workspaceID,
+		"title":       title,
+		"isPublic":    isPublic,
 		"sourceKey":   sourceKey,
 		"filename":    filename,
 		"status":      models.StatusPending,
@@ -507,4 +569,262 @@ func (s *Server) handleRetryJob(w http.ResponseWriter, r *http.Request) {
 		"jobId":         jobID,
 		"requeuedTasks": requeuedIDs,
 	})
+}
+
+type RegisterRequest struct {
+	Email    string `json:"email"`
+	Password string `json:"password"`
+	Name     string `json:"name"`
+}
+
+type LoginRequest struct {
+	Email    string `json:"email"`
+	Password string `json:"password"`
+}
+
+func (s *Server) handleRegister(w http.ResponseWriter, r *http.Request) {
+	var req RegisterRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, "invalid request body", http.StatusBadRequest)
+		return
+	}
+
+	req.Email = strings.TrimSpace(strings.ToLower(req.Email))
+	if req.Email == "" || !strings.Contains(req.Email, "@") {
+		http.Error(w, "valid email address required", http.StatusBadRequest)
+		return
+	}
+	if len(req.Password) < 6 {
+		http.Error(w, "password must be at least 6 characters", http.StatusBadRequest)
+		return
+	}
+	if req.Name == "" {
+		req.Name = strings.Split(req.Email, "@")[0]
+	}
+
+	hash, err := auth.HashPassword(req.Password)
+	if err != nil {
+		http.Error(w, "failed to hash password", http.StatusInternalServerError)
+		return
+	}
+
+	user := &models.User{
+		ID:           uuid.New().String(),
+		Email:        req.Email,
+		PasswordHash: hash,
+		Name:         req.Name,
+		Role:         "creator",
+		AvatarURL:    fmt.Sprintf("https://api.dicebear.com/7.x/initials/svg?seed=%s", req.Name),
+		CreatedAt:    time.Now().UTC(),
+		UpdatedAt:    time.Now().UTC(),
+	}
+
+	if s.db != nil {
+		if err := s.db.CreateUser(r.Context(), user); err != nil {
+			log.Printf("[Auth] Register error: %v", err)
+			http.Error(w, "account with this email already exists or database error", http.StatusConflict)
+			return
+		}
+	}
+
+	token, err := auth.GenerateToken(user.ID, user.Email, user.Role)
+	if err != nil {
+		http.Error(w, "failed to issue authentication token", http.StatusInternalServerError)
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusCreated)
+	_ = json.NewEncoder(w).Encode(map[string]interface{}{
+		"token": token,
+		"user":  user,
+	})
+}
+
+func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
+	var req LoginRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, "invalid request body", http.StatusBadRequest)
+		return
+	}
+
+	req.Email = strings.TrimSpace(strings.ToLower(req.Email))
+	if req.Email == "" || req.Password == "" {
+		http.Error(w, "email and password are required", http.StatusBadRequest)
+		return
+	}
+
+	if s.db == nil {
+		http.Error(w, "database unavailable", http.StatusServiceUnavailable)
+		return
+	}
+
+	user, err := s.db.GetUserByEmail(r.Context(), req.Email)
+	if err != nil {
+		log.Printf("[Auth] Login GetUserByEmail error for %s: %v", req.Email, err)
+		http.Error(w, "invalid email or password", http.StatusUnauthorized)
+		return
+	}
+
+	if !auth.CheckPassword(user.PasswordHash, req.Password) {
+		log.Printf("[Auth] CheckPassword failed for user %s. Hash: %s", req.Email, user.PasswordHash)
+		http.Error(w, "invalid email or password", http.StatusUnauthorized)
+		return
+	}
+
+	token, err := auth.GenerateToken(user.ID, user.Email, user.Role)
+	if err != nil {
+		http.Error(w, "failed to issue authentication token", http.StatusInternalServerError)
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(map[string]interface{}{
+		"token": token,
+		"user":  user,
+	})
+}
+
+func (s *Server) handleGetMe(w http.ResponseWriter, r *http.Request) {
+	authHeader := r.Header.Get("Authorization")
+	if authHeader == "" || !strings.HasPrefix(authHeader, "Bearer ") {
+		http.Error(w, "missing or invalid authorization header", http.StatusUnauthorized)
+		return
+	}
+	tokenStr := strings.TrimPrefix(authHeader, "Bearer ")
+	claims, err := auth.ValidateToken(tokenStr)
+	if err != nil {
+		http.Error(w, "invalid or expired token", http.StatusUnauthorized)
+		return
+	}
+
+	if s.db == nil {
+		http.Error(w, "database unavailable", http.StatusServiceUnavailable)
+		return
+	}
+
+	user, err := s.db.GetUserByID(r.Context(), claims.UserID)
+	if err != nil {
+		http.Error(w, "user not found", http.StatusNotFound)
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(map[string]interface{}{
+		"user": user,
+	})
+}
+
+func (s *Server) handleListPublicVideos(w http.ResponseWriter, r *http.Request) {
+	limit := 50
+	if lStr := r.URL.Query().Get("limit"); lStr != "" {
+		if lVal, err := strconv.Atoi(lStr); err == nil && lVal > 0 {
+			limit = lVal
+		}
+	}
+
+	var videos []models.PublicVideo
+	if s.db != nil {
+		var err error
+		videos, err = s.db.ListPublicVideos(r.Context(), limit)
+		if err != nil {
+			log.Printf("[API] List public videos error: %v", err)
+		}
+	}
+
+	if videos == nil {
+		videos = []models.PublicVideo{}
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(videos)
+}
+
+func (s *Server) handleGetPublicVideo(w http.ResponseWriter, r *http.Request) {
+	jobID := r.PathValue("jobId")
+	if jobID == "" {
+		http.Error(w, "missing jobId", http.StatusBadRequest)
+		return
+	}
+
+	if s.db == nil {
+		http.Error(w, "database unavailable", http.StatusServiceUnavailable)
+		return
+	}
+
+	video, err := s.db.GetPublicVideo(r.Context(), jobID)
+	if err != nil {
+		http.Error(w, fmt.Sprintf("video not found: %v", err), http.StatusNotFound)
+		return
+	}
+
+	// Increment view count asynchronously
+	go func(id string) {
+		bgCtx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+		defer cancel()
+		_ = s.db.IncrementVideoViews(bgCtx, id)
+	}(jobID)
+
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(video)
+}
+
+// handleStreamMedia proxies video playlists, fMP4 segments, and thumbnails from MinIO
+// with zero buffering in RAM and full HTTP Range support.
+func (s *Server) handleStreamMedia(w http.ResponseWriter, r *http.Request) {
+	subpath := r.PathValue("path")
+	if subpath == "" {
+		http.Error(w, "missing media path", http.StatusBadRequest)
+		return
+	}
+
+	// Construct MinIO key under media/
+	objectKey := fmt.Sprintf("media/%s", subpath)
+	rangeHeader := r.Header.Get("Range")
+
+	obj, err := s.storage.GetObjectStream(r.Context(), s.cfg.MinioBucket, objectKey, rangeHeader)
+	if err != nil {
+		http.Error(w, fmt.Sprintf("media stream error: %v", err), http.StatusNotFound)
+		return
+	}
+	defer obj.Body.Close()
+
+	// Detect content type
+	contentType := obj.ContentType
+	if strings.HasSuffix(subpath, ".m3u8") {
+		contentType = "application/vnd.apple.mpegurl"
+	} else if strings.HasSuffix(subpath, ".mp4") {
+		contentType = "video/mp4"
+	} else if strings.HasSuffix(subpath, ".jpg") || strings.HasSuffix(subpath, ".jpeg") {
+		contentType = "image/jpeg"
+	} else if strings.HasSuffix(subpath, ".png") {
+		contentType = "image/png"
+	}
+
+	w.Header().Set("Content-Type", contentType)
+	w.Header().Set("Accept-Ranges", "bytes")
+	if strings.HasSuffix(subpath, ".m3u8") {
+		w.Header().Set("Cache-Control", "no-cache, no-store, must-revalidate")
+	} else {
+		w.Header().Set("Cache-Control", "public, max-age=86400")
+	}
+
+	if obj.ContentLength > 0 {
+		w.Header().Set("Content-Length", strconv.FormatInt(obj.ContentLength, 10))
+	}
+	if obj.ContentRange != "" {
+		w.Header().Set("Content-Range", obj.ContentRange)
+	}
+	if obj.ETag != "" {
+		w.Header().Set("ETag", obj.ETag)
+	}
+
+	if obj.StatusCode == http.StatusPartialContent {
+		w.WriteHeader(http.StatusPartialContent)
+	} else {
+		w.WriteHeader(http.StatusOK)
+	}
+
+	// Invariant Rule #1: Stream directly to ResponseWriter without RAM buffering
+	_, _ = io.Copy(w, obj.Body)
 }
