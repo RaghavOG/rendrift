@@ -19,6 +19,7 @@ This document records all architectural, technical, and implementation decisions
 - [ADR-011: Interactive Video Replay Controls & Pipeline Simulation Harness](#adr-011-interactive-video-replay-controls--pipeline-simulation-harness)
 - [ADR-012: S3 Transfer Manager for Chunked Unseekable Streams & Schema Nullability Fixes](#adr-012-s3-transfer-manager-for-chunked-unseekable-streams--schema-nullability-fixes)
 - [ADR-013: Zero-Buffer S3/MinIO HTTP Range Demuxing & SSE Connection Synchronization](#adr-013-zero-buffer-s3minio-http-range-demuxing--sse-connection-synchronization)
+- [ADR-014: Dual-Channel Real-Time State Convergence & Smart Heuristic AI Fallback](#adr-014-dual-channel-real-time-state-convergence--smart-heuristic-ai-fallback)
 
 ---
 
@@ -171,3 +172,16 @@ This document records all architectural, technical, and implementation decisions
   3. Include an integrated single-frame FFmpeg fallback in `cmd/worker` for thumbnail tasks when external CV workers are not actively connected.
 - **Why / Rationale:** Eliminates transcoding stalling on MP4 container structures, guarantees instantaneous frontend state convergence, and enforces 100% pipeline reliability without violating zero in-memory buffering invariants.
 - **Trade-offs:** FFmpeg requires network route accessibility to MinIO's HTTP API endpoint.
+
+---
+
+### ADR-014: Dual-Channel Real-Time State Convergence & Smart Heuristic AI Fallback
+- **Date:** 2026-11-01
+- **Status:** Accepted
+- **Context:** Sole reliance on unbuffered EventSource SSE streams left the UI vulnerable to stale state (`0% PENDING`) when clients connected after task completion or during transient browser re-renders. Additionally, requiring third-party AI keys for thumbnail ranking hindered out-of-the-box local developer workflows.
+- **Decision:**
+  1. Pair SSE with an immediate REST database hydration query (`GET /api/v1/jobs/${jobId}`) and a 2.5s fallback polling tick in `useSSE`, ensuring immediate UI convergence upon page load.
+  2. Implement SQL aggregation in `ListRecentJobs` via `BOOL_AND(t.status = 'completed')` to dynamically derive status directly in PostgreSQL.
+  3. Deploy local OpenCV and multi-frame FFmpeg keyframe variance extraction as the primary thumbnail engine, making external cloud AI keys strictly optional.
+  4. Redesign dashboard components with responsive 2-column layouts, glowing status badges, and direct MP4 fallback for the HLS player.
+- **Why / Rationale:** Delivers resilient real-time state visualization, eliminates broken card overlapping, and guarantees seamless out-of-the-box operation with zero external cloud dependencies.

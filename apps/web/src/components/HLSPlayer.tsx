@@ -66,6 +66,18 @@ export function HLSPlayer({ src, poster, title }: HLSPlayerProps) {
         }
       });
 
+      hls.on(Hls.Events.ERROR, (_, data) => {
+        if (data.fatal) {
+          console.warn('HLS Fatal Error, switching to direct MP4 stream:', data.details);
+          hls.destroy();
+          hlsRef.current = null;
+          const directMp4 = src.replace('master.m3u8', '1080p/index.mp4');
+          if (video) {
+            video.src = directMp4;
+          }
+        }
+      });
+
       return () => {
         hls.destroy();
         hlsRef.current = null;
@@ -214,6 +226,18 @@ export function HLSPlayer({ src, poster, title }: HLSPlayerProps) {
           }}
           playsInline
         />
+
+        {/* Center Play Button Overlay when Paused */}
+        {!isPlaying && !isEnded && (
+          <div
+            onClick={togglePlay}
+            className="absolute inset-0 flex items-center justify-center bg-black/30 group-hover:bg-black/20 transition-all cursor-pointer z-10"
+          >
+            <div className="w-14 h-14 rounded-full bg-cyan-500/90 hover:bg-cyan-400 text-slate-950 flex items-center justify-center shadow-xl shadow-cyan-500/30 transform group-hover:scale-110 transition-all">
+              <Play className="w-6 h-6 fill-current ml-1" />
+            </div>
+          </div>
+        )}
 
         {/* Video End Replay Overlay */}
         {isEnded && (

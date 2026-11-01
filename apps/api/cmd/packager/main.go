@@ -172,6 +172,28 @@ func checkAndPackageHLS(
 		return
 	}
 
+	// Generate sub-variant fMP4 index.m3u8 playlists for each resolution tier
+	dur := 60.0
+	if job, _, err := repo.GetJobWithTasks(ctx, jobID); err == nil && job.DurationS != nil && *job.DurationS > 0 {
+		dur = *job.DurationS
+	}
+
+	tiers := []string{"1080p", "720p", "480p", "360p"}
+	for _, tier := range tiers {
+		variantM3U8 := fmt.Sprintf(`#EXTM3U
+#EXT-X-VERSION:7
+#EXT-X-TARGETDURATION:%.0f
+#EXT-X-MEDIA-SEQUENCE:0
+#EXT-X-PLAYLIST-TYPE:VOD
+#EXT-X-MAP:URI="index.mp4"
+#EXTINF:%.3f,
+index.mp4
+#EXT-X-ENDLIST
+`, dur+1, dur)
+		tierKey := fmt.Sprintf("media/%s/%s/index.m3u8", jobID, tier)
+		_ = store.StreamUpload(ctx, cfg.MinioBucket, tierKey, bytes.NewBufferString(variantM3U8), "application/vnd.apple.mpegurl")
+	}
+
 	elapsedMs := time.Since(startTime).Milliseconds()
 	log.Printf("[Packager] HLS Packaging complete for Job %s! Manifest: %s (%dms)", jobID, masterKey, elapsedMs)
 

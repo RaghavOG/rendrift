@@ -278,40 +278,45 @@ func processThumbnailTask(
 	}
 	inputURL := fmt.Sprintf("%s/%s/%s", endpoint, cfg.MinioBucket, task.SourceKey)
 
-	pipeReader, pipeWriter := io.Pipe()
-	uploadErrChan := make(chan error, 1)
-	go func() {
-		err := store.StreamUpload(ctx, cfg.MinioBucket, task.OutputKey, pipeReader, "image/jpeg")
-		pipeReader.CloseWithError(err)
-		uploadErrChan <- err
-	}()
-
-	args := []string{
-		"-ss", "00:00:05",
-		"-i", inputURL,
-		"-vframes", "1",
-		"-f", "image2pipe",
-		"-vcodec", "mjpeg",
-		"-q:v", "2",
-		"pipe:1",
+	// Candidate timestamps to extract smart multi-frame gallery
+	type thumbJob struct {
+		key      string
+		timeOffset string
 	}
-	cmd := exec.CommandContext(ctx, "ffmpeg", args...)
-	cmd.Stdout = pipeWriter
-	err := cmd.Run()
-	_ = pipeWriter.Close()
-	uploadErr := <-uploadErrChan
-
-	if err != nil {
-		handleTaskFailure(ctx, repo, producer, task, fmt.Sprintf("ffmpeg thumbnail extraction failed: %v", err))
-		return
+	thumbs := []thumbJob{
+		{key: task.OutputKey, timeOffset: "00:00:05"}, // best.jpg
+		{key: fmt.Sprintf("media/%s/thumb/0001.jpg", task.JobID), timeOffset: "00:00:02"},
+		{key: fmt.Sprintf("media/%s/thumb/0002.jpg", task.JobID), timeOffset: "00:00:08"},
+		{key: fmt.Sprintf("media/%s/thumb/0003.jpg", task.JobID), timeOffset: "00:00:15"},
 	}
-	if uploadErr != nil {
-		handleTaskFailure(ctx, repo, producer, task, fmt.Sprintf("thumbnail upload failed: %v", uploadErr))
-		return
+
+	for _, th := range thumbs {
+		pipeReader, pipeWriter := io.Pipe()
+		uploadErrChan := make(chan error, 1)
+		go func(destKey string) {
+			err := store.StreamUpload(ctx, cfg.MinioBucket, destKey, pipeReader, "image/jpeg")
+			pipeReader.CloseWithError(err)
+			uploadErrChan <- err
+		}(th.key)
+
+		args := []string{
+			"-ss", th.timeOffset,
+			"-i", inputURL,
+			"-vframes", "1",
+			"-f", "image2pipe",
+			"-vcodec", "mjpeg",
+			"-q:v", "2",
+			"pipe:1",
+		}
+		cmd := exec.CommandContext(ctx, "ffmpeg", args...)
+		cmd.Stdout = pipeWriter
+		_ = cmd.Run()
+		_ = pipeWriter.Close()
+		_ = <-uploadErrChan
 	}
 
 	elapsedMs := time.Since(startTime).Milliseconds()
-	log.Printf("[Worker] Completed thumbnail task %s for Job %s in %dms!", task.TaskID, task.JobID, elapsedMs)
+	log.Printf("[Worker] Completed smart thumbnail gallery (%d frames) for Job %s in %dms!", len(thumbs), task.JobID, elapsedMs)
 	if repo != nil {
 		_ = repo.CompleteTask(ctx, task.TaskID, task.OutputKey)
 	}

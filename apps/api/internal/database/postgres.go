@@ -161,15 +161,36 @@ func (r *pgRepository) GetJobWithTasks(ctx context.Context, id string) (*models.
 	return job, tasks, nil
 }
 
-// ListRecentJobs returns the latest jobs for dashboard overview.
+// ListRecentJobs returns the latest jobs for dashboard overview with derived DAG status.
 func (r *pgRepository) ListRecentJobs(ctx context.Context, limit int) ([]models.Job, error) {
 	if limit <= 0 {
 		limit = 20
 	}
 	query := `
-		SELECT id, workspace_id, status, source_key, output_prefix, duration_s, source_codec, source_res, priority, created_at, completed_at
-		FROM jobs
-		ORDER BY created_at DESC
+		SELECT 
+			j.id, 
+			j.workspace_id, 
+			COALESCE(
+				CASE 
+					WHEN COUNT(t.id) > 0 AND BOOL_AND(t.status = 'completed') THEN 'completed'
+					WHEN BOOL_OR(t.status = 'failed' AND t.attempts >= 3) THEN 'failed'
+					WHEN BOOL_OR(t.status IN ('processing', 'queued')) THEN 'processing'
+					ELSE 'pending'
+				END, 
+				j.status
+			) AS status,
+			j.source_key, 
+			j.output_prefix, 
+			j.duration_s, 
+			j.source_codec, 
+			j.source_res, 
+			j.priority, 
+			j.created_at, 
+			j.completed_at
+		FROM jobs j
+		LEFT JOIN tasks t ON t.job_id = j.id
+		GROUP BY j.id
+		ORDER BY j.created_at DESC
 		LIMIT $1;
 	`
 	rows, err := r.pool.Query(ctx, query, limit)
