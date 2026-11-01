@@ -15,6 +15,24 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en">
+      <head>
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `
+              if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
+                navigator.serviceWorker.getRegistrations().then(function(regs) {
+                  for (var r of regs) { r.unregister(); }
+                });
+              }
+              if (typeof window !== 'undefined' && 'caches' in window) {
+                caches.keys().then(function(names) {
+                  for (var name of names) { caches.delete(name); }
+                });
+              }
+            `,
+          }}
+        />
+      </head>
       <body className="bg-canvas text-ink min-h-screen antialiased flex flex-col justify-between selection:bg-primary selection:text-white">
         <AuthProvider>
           <Navbar />
